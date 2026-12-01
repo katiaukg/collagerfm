@@ -18,6 +18,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       generatedQueryState = { mode: 'tracks', periodMode: 'custom', dateFrom: '2026-01-02', dateTo: '2026-03-04' };
       const custom = getDownloadBaseName(now);
       headerSubtitleOverride = 'Dias Atrás Ai Man';
+      headerSubtitleOverrideScope = getHeaderSubtitleScopeForQuery(generatedQueryState);
       const customText = getDownloadBaseName(now);
       headerSubtitleOverride = null;
       return { savedAt, preset, custom, customText };

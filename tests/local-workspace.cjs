@@ -86,6 +86,7 @@ async function upload(page, color = '#e12c47') {
       document.getElementById('apikey').value = 'SECRET_NOT_IN_BACKUP';
       document.getElementById('inline-youtube-apikey').value = 'YOUTUBE_SECRET_NOT_IN_BACKUP';
       headerSubtitleOverride = 'Saved header';
+      headerSubtitleOverrideScope = getHeaderSubtitleScopeForQuery();
       headerImage = customImages[2];
       headerImageTransform = { x: 7, y: 3, zoom: 130 };
       deletedPoolIndices.add(1);

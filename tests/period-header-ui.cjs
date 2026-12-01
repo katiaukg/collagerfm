@@ -10,6 +10,13 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     await page.route('**/*', route => {
       const url = new URL(route.request().url());
       if (url.hostname !== '127.0.0.1') return route.abort();
+      if (url.pathname === '/api/lastfm' && route.request().method() === 'POST') {
+        const { params } = route.request().postDataJSON();
+        if (params?.method === 'user.gettopalbums') {
+          return route.fulfill({ json: { topalbums: { album: [{ name: 'Test Album', artist: { name: 'Artist' }, playcount: 1 }] } } });
+        }
+        if (params?.method === 'user.getinfo') return route.fulfill({ json: { user: { name: 'test-user' } } });
+      }
       if (url.pathname.startsWith('/api/')) return route.fulfill({ json: { configured: false, connected: false } });
       return route.continue();
     });
@@ -39,6 +46,33 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       }
       assert.equal(await page.locator('#editor-month-format button.active').getAttribute('data-month'), 'short');
     }
-    console.log('Passed: localized period headers and date format limited to editor types on desktop and mobile.');
+    await page.evaluate(() => {
+      document.getElementById('username').value = 'test-user';
+      imageSources.albums = new Set();
+      applyJsState({ headerSubtitleOverride: 'Outubro' });
+    });
+    assert.equal(await page.evaluate(() => generate()), true);
+    assert.match(await page.evaluate(() => headerLabelText), /This week$/);
+    await page.evaluate(() => {
+      headerSubtitleInput.value = 'Outubro';
+      headerSubtitleInput.dispatchEvent(new Event('input'));
+    });
+    assert.match(await page.evaluate(() => headerLabelText), /Outubro$/);
+    await page.locator('[data-period="3month"]').evaluate(button => button.click());
+    assert.equal(await page.evaluate(() => generate()), true);
+    assert.match(await page.evaluate(() => headerLabelText), /This quarter$/);
+    assert.equal(await page.locator('#header-subtitle-input').inputValue(), '');
+    await page.locator('.language-choice[data-locale="pt-BR"]').evaluate(button => button.click());
+    await page.waitForFunction(() => headerLabelText.endsWith('Nesse trimestre'));
+    const restored = await page.evaluate(async () => {
+      const snapshot = captureTimelineSnapshot();
+      snapshot.runtime.headerLabelText = 'Albums  \u00b7  Outubro';
+      snapshot.settings.jsState.headerSubtitleOverride = 'Outubro';
+      delete snapshot.settings.jsState.headerSubtitleOverrideScope;
+      return restoreStatusHistoryEntry({ id: 123, snapshot });
+    });
+    assert.equal(restored, true);
+    assert.match(await page.evaluate(() => headerLabelText), /Nesse trimestre$/);
+    console.log('Passed: localized period headers, legacy subtitle recovery, period-scoped custom text and editor-only date controls.');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -7894,6 +7894,7 @@ let deletedImagePreviewCache = new Map(); // poolIdx → data URL estável usada
 let prefetchGen = 0; // invalida pré-carregamentos antigos quando uma nova geração começa
 let headerLabelText = '';
 let headerSubtitleOverride = null; // null = automático
+let headerSubtitleOverrideScope = null;
 let customImages  = {};
 let customImageRefs = {}; // poolIdx -> { kind:'url'|'data'|'local', ... }
 let currentApiKey = '';
@@ -9991,9 +9992,16 @@ const headerHeightSlider = document.getElementById('header-height');
 // Header subtitle override
 const headerSubtitleInput = document.getElementById('header-subtitle-input');
 const headerSubtitleResetBtn = document.getElementById('header-subtitle-reset');
+function syncHeaderSubtitleInput() {
+  const value = customHeaderSubtitle(getHeaderSubtitleScopeForQuery());
+  if (headerSubtitleInput.value !== value && document.activeElement !== headerSubtitleInput) {
+    headerSubtitleInput.value = value;
+  }
+}
 headerSubtitleInput.addEventListener('input', () => {
   const val = headerSubtitleInput.value;
   headerSubtitleOverride = val !== '' ? val : null;
+  headerSubtitleOverrideScope = headerSubtitleOverride ? getHeaderSubtitleScopeForQuery() : null;
   // Atualiza o headerLabelText e redesenha
   if (currentItems.length) {
     const dateFrom = periodMode==='custom' ? document.getElementById('date-from').value : null;
@@ -10004,6 +10012,7 @@ headerSubtitleInput.addEventListener('input', () => {
 });
 headerSubtitleResetBtn.addEventListener('click', () => {
   headerSubtitleOverride = null;
+  headerSubtitleOverrideScope = null;
   headerSubtitleInput.value = '';
   if (currentItems.length) {
     const dateFrom = periodMode==='custom' ? document.getElementById('date-from').value : null;
@@ -12436,6 +12445,7 @@ function resetVisual() {
   if (headerBgColor3Input) headerBgColor3Input.value = '#000000';
   syncHeaderGradientUI();
   headerSubtitleOverride = null;
+  headerSubtitleOverrideScope = null;
   headerSubtitleInput.value = '';
   headerTypeLabelOverrides = {};
   syncHeaderTypeInput();
@@ -14530,6 +14540,21 @@ function drawExtend(ctx, img, x, y, w, h, position = 'center') {
 // ─────────────────────────────────────────────────────────────
 // HEADER LABEL
 // ─────────────────────────────────────────────────────────────
+function getHeaderSubtitleScope(type, mode, period, from, to) {
+  if (isTemporalCollageType(type)) return JSON.stringify([type]);
+  return JSON.stringify(mode === 'custom' ? [type, mode, from || '', to || ''] : [type, mode, period]);
+}
+
+function getHeaderSubtitleScopeForQuery(query = getRenderedQueryState()) {
+  return getHeaderSubtitleScope(query?.mode || currentType, query?.periodMode || periodMode,
+    query?.period || currentPeriod, query?.dateFrom ?? document.getElementById('date-from')?.value,
+    query?.dateTo ?? document.getElementById('date-to')?.value);
+}
+
+function customHeaderSubtitle(scope) {
+  return headerSubtitleOverrideScope === scope ? (headerSubtitleOverride?.trim() || '') : '';
+}
+
 function getHeaderLabel(type, mode, period, dateFrom, dateTo) {
   const queryState = getRenderedQueryState();
   if (queryState) {
@@ -14541,25 +14566,26 @@ function getHeaderLabel(type, mode, period, dateFrom, dateTo) {
   }
   const userLabel = (document.getElementById('username')?.value || '').trim();
   const temporalMode = isTemporalCollageType(type);
-  const labelType = temporalMode
-    ? type
-    : type === 'specific_artists'
-    ? (queryState?.specificSubType || specificSubType || 'albums')
-    : (queryState?.effectiveType || type);
+  const labelType = type === 'new_artists' ? (queryState?.newSubType || newSubType || 'artists')
+    : type === 'specific_artists' ? (queryState?.specificSubType || specificSubType || 'albums')
+    : temporalMode ? type : (queryState?.effectiveType || type);
   const labelSource = headerUseUsernameLabel && headerUsernameOverlayTitle && userLabel
     ? userLabel
     : ((headerTypeLabelOverrides[type] || '').trim() || TYPE_LABELS[labelType] || TYPE_LABELS[type]);
   const hasCustomLabel = Boolean(headerTypeLabelOverrides[type])
     || Boolean(headerUseUsernameLabel && headerUsernameOverlayTitle && userLabel);
-  const label = hasCustomLabel ? labelSource : uiText(labelSource);
+  const label = hasCustomLabel ? labelSource : type === 'new_artists'
+    ? `${uiText('Novos')} ${uiText(labelSource)}`
+    : uiText(labelSource);
   let subtitle;
-  if (headerSubtitleOverride !== null && headerSubtitleOverride.trim() !== '') {
-    subtitle = headerSubtitleOverride.trim();
+  const customSubtitle = customHeaderSubtitle(getHeaderSubtitleScope(type, mode, period, dateFrom, dateTo));
+  if (customSubtitle) {
+    subtitle = customSubtitle;
   } else if (temporalMode) {
     return label;
   } else if (mode==='custom') {
-    const from = dateFrom.split('-').reverse().join('/');
-    const to   = dateTo.split('-').reverse().join('/');
+    const from = (dateFrom || '').split('-').reverse().join('/');
+    const to   = (dateTo || '').split('-').reverse().join('/');
     const rangeConnector = (window.collagerI18n?.locale || document.documentElement.lang || 'en-US').startsWith('pt')
       ? ' até ' : ' to ';
     subtitle = `${from}${rangeConnector}${to}`;
@@ -17243,7 +17269,7 @@ function getDownloadBaseName(now = new Date()) {
   const savedDate = formatDownloadDate(now);
   if (downloadFilenameMode === 'saved-at') return `collager_${type}_${formatDownloadDate(now, true)}`;
 
-  const customSubtitle = headerSubtitleOverride?.trim();
+  const customSubtitle = customHeaderSubtitle(getHeaderSubtitleScopeForQuery(state));
   if (customSubtitle) return `collager_${type}_${filenamePart(customSubtitle, 'periodo')}_${savedDate}`;
 
   const mode = state.periodMode || periodMode;
@@ -17431,6 +17457,7 @@ function isQueryConfigurationDirty() {
 }
 function syncQueryConfigurationState() {
   queryConfigurationSyncFrame = null;
+  syncHeaderSubtitleInput();
   const generated = document.getElementById('collage-wrap')?.classList.contains('visible')
     && document.getElementById('collage-canvas')?.width > 0;
   const clean = generated && !isQueryConfigurationDirty();
@@ -17685,10 +17712,7 @@ async function generate({ refreshOnly = false } = {}) {
     showStatus(isTemporalMode ? 'Montando informações...' : 'Carregando imagens...');
     const dateFrom = periodMode==='custom' ? document.getElementById('date-from').value : null;
     const dateTo   = periodMode==='custom' ? document.getElementById('date-to').value   : null;
-    const typeLabels = { artists: 'Artistas', albums: 'Álbuns', tracks: 'Faixas' };
-    const header   = isNewMode
-      ? `Novos ${typeLabels[newSubType]} ${headerSeparatorMode === 'bar' ? '|' : headerSeparatorMode === 'none' ? '' : '\u00b7'} ${getHeaderSubtitlePart(getHeaderLabel(newSubType, periodMode, currentPeriod, dateFrom, dateTo))}`.replace(/\s+/g, ' ').trim()
-      : getHeaderLabel(currentType, periodMode, currentPeriod, dateFrom, dateTo);
+    const header = getHeaderLabel(currentType, periodMode, currentPeriod, dateFrom, dateTo);
     if (refreshOnly) {
       customImages = {};
       customImageRefs = {};
@@ -23667,7 +23691,6 @@ async function restoreStatusHistoryEntry(entry, { prepareDraw } = {}) {
     deletedImagePreviewCache = new Map(runtime.deletedImagePreviewCache);
     activeCollageMemoryContext = cloneTimelinePlain(runtime.activeCollageMemoryContext, null);
     generatedQueryState = cloneTimelinePlain(runtime.generatedQueryState, null) || capturePendingQueryState();
-    headerLabelText = runtime.headerLabelText || '';
     collageBehaviorRules = cloneTimelinePlain(runtime.collageBehaviorRules, []);
     persistCollageBehaviorRules();
 
@@ -23675,6 +23698,9 @@ async function restoreStatusHistoryEntry(entry, { prepareDraw } = {}) {
 
     const { cols, rows } = getDrawGrid();
     currentItems = computeVisibleItems(cols * rows);
+    const savedQuery = generatedQueryState;
+    headerLabelText = getHeaderLabel(savedQuery.mode, savedQuery.periodMode, savedQuery.period, savedQuery.dateFrom, savedQuery.dateTo);
+    syncHeaderSubtitleInput();
     renderDeletedPanel();
 
     const collageWrap = document.getElementById('collage-wrap');
@@ -24636,8 +24662,8 @@ const htmlSrc = unwrapUrl(toAbsoluteUrl(htmlSrcRaw, referrer));
       headerBgColor2,
       headerBgColor3,
       headerSubtitleOverride,
+      headerSubtitleOverrideScope,
       headerTextColorOverride,
-      headerSubtitleInputValue: document.getElementById('header-subtitle-input')?.value || '',
       headerTypeLabelOverrides: { ...headerTypeLabelOverrides },
       headerInteractiveGridVisible,
       headerInteractiveGuidesEnabled,
@@ -24709,11 +24735,13 @@ const htmlSrc = unwrapUrl(toAbsoluteUrl(htmlSrcRaw, referrer));
       else headerBgColor3 = savedColor;
     });
     syncHeaderGradientUI();
-    if (Object.prototype.hasOwnProperty.call(js, 'headerSubtitleOverride')) headerSubtitleOverride = js.headerSubtitleOverride ?? null;
+    if (Object.prototype.hasOwnProperty.call(js, 'headerSubtitleOverride')) {
+      headerSubtitleOverride = typeof js.headerSubtitleOverride === 'string' ? js.headerSubtitleOverride : null;
+      headerSubtitleOverrideScope = typeof js.headerSubtitleOverrideScope === 'string' ? js.headerSubtitleOverrideScope : null;
+    }
     if (Object.prototype.hasOwnProperty.call(js, 'headerTextColorOverride')) headerTextColorOverride = js.headerTextColorOverride ?? null;
     syncHeaderTextColorUi();
-    const subtitleInput = document.getElementById('header-subtitle-input');
-    if (subtitleInput) subtitleInput.value = js.headerSubtitleInputValue || '';
+    syncHeaderSubtitleInput();
     headerTypeLabelOverrides = js.headerTypeLabelOverrides ? { ...js.headerTypeLabelOverrides } : {};
     syncHeaderTypeInput();
     if (typeof js.headerInteractiveGridVisible === 'boolean') headerInteractiveGridVisible = js.headerInteractiveGridVisible;
@@ -24957,6 +24985,8 @@ const htmlSrc = unwrapUrl(toAbsoluteUrl(htmlSrcRaw, referrer));
 
     (data.fields || []).forEach(applyFormField);
     applyJsState(data.jsState);
+    headerLabelText = getHeaderLabel(currentType, periodMode, currentPeriod,
+      document.getElementById('date-from')?.value, document.getElementById('date-to')?.value);
     restoreImportedPresetLibrary(data.presets);
     const importedContext = getCollageMemoryContext();
     const matchesVisibleCollage = activeCollageMemoryContext
