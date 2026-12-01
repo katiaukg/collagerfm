@@ -11511,7 +11511,7 @@ function syncTypeSpecificPanels() {
   const specificPanel = document.getElementById('specific-artists-panel');
   const trackActionPanel = document.getElementById('track-action-search-panel');
   const temporalMode = isTemporalCollageType();
-  document.getElementById('editor-date-options').style.display = 'flex';
+  document.getElementById('editor-date-options').style.display = temporalMode ? 'flex' : 'none';
   if (newSubRow) newSubRow.style.display = currentType === 'new_artists' ? 'flex' : 'none';
   if (specificSubRow) specificSubRow.style.display = currentType === 'specific_artists' ? 'flex' : 'none';
   if (specificPanel) specificPanel.style.display = currentType === 'specific_artists' ? '' : 'none';
@@ -14564,8 +14564,8 @@ function getHeaderLabel(type, mode, period, dateFrom, dateTo) {
       ? ' até ' : ' to ';
     subtitle = `${from}${rangeConnector}${to}`;
   } else {
-    const names = { '7day':'Nessa semana','1month':'Nesse mês','3month':'Nesses 3 meses',
-                    '6month':'Nesses 6 meses','12month':'Nesses 12 meses','overall':'Todo o período' };
+    const names = { '7day':'Nessa semana','1month':'Nesse mês','3month':'Nesse trimestre',
+                    '6month':'Neste semestre','12month':'Neste Ano','overall':'Todo o período' };
     subtitle = uiText(names[period] || period);
   }
   const sep = headerSeparatorMode === 'bar' ? '|' : headerSeparatorMode === 'none' ? '' : '\u00b7';
