@@ -1572,6 +1572,24 @@
     display: none;
   }
   .collage-center.desktop-preview-zoomed::-webkit-scrollbar { width: 10px; height: 10px; }
+  @media (max-width: 47.999rem), (pointer: coarse) {
+    .collage-center:has(#collage-wrap.visible) {
+      touch-action: pan-x pan-y;
+      overscroll-behavior: contain;
+    }
+    body .collage-center.touch-zoomed {
+      align-items: flex-start !important;
+      justify-content: flex-start !important;
+      overflow: auto !important;
+      overflow-anchor: none;
+      scrollbar-width: none;
+    }
+    .collage-center.touch-zoomed #collage-wrap.visible {
+      flex: none;
+      margin: auto;
+      transform: none !important;
+    }
+  }
   .collage-center.desktop-preview-zoomed::-webkit-scrollbar-track { background: #151515; }
   .collage-center.desktop-preview-zoomed::-webkit-scrollbar-thumb {
     border: 2px solid #151515;
@@ -26789,7 +26807,10 @@ const htmlSrc = unwrapUrl(toAbsoluteUrl(htmlSrcRaw, referrer));
       });
     };
 
+    let pinch = null;
     const fitPreview = () => {
+      pinch = null;
+      center.classList.remove('touch-zoomed');
       zoom = 1;
       fitSize = null;
       center.classList.remove('desktop-preview-zoomed');
@@ -26808,6 +26829,56 @@ const htmlSrc = unwrapUrl(toAbsoluteUrl(htmlSrcRaw, referrer));
       });
     };
 
+    // Keep the same canvas point under the fingertips, including when the
+    // fitted preview has margins on one axis and scrolls on the other.
+    const touchPreview = window.matchMedia('(max-width: 47.999rem), (pointer: coarse)');
+    const touchPair = ([a, b]) => ({
+      x: (a.clientX + b.clientX) / 2,
+      y: (a.clientY + b.clientY) / 2,
+      distance: Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)),
+    });
+    center.addEventListener('touchstart', event => {
+      if (!touchPreview.matches || !wrap.classList.contains('visible') || event.touches.length !== 2) return;
+      if (Array.from(event.touches).some(t => !center.contains(t.target) ||
+          t.target.closest('#header-image-editor-hit, button, input, select'))) return;
+      const bounds = canvas.getBoundingClientRect();
+      if (!bounds.width || !bounds.height) return;
+      event.preventDefault();
+      cancelInteractiveHeaderLongPress();
+      const pair = touchPair(event.touches);
+      pinch = {
+        distance: pair.distance, zoom,
+        u: (pair.x - bounds.left) / bounds.width,
+        v: (pair.y - bounds.top) / bounds.height,
+        width: bounds.width / zoom, height: bounds.height / zoom,
+      };
+    }, { passive: false });
+    center.addEventListener('touchmove', event => {
+      if (!pinch || event.touches.length !== 2) return;
+      event.preventDefault();
+      const pair = touchPair(event.touches);
+      zoom = Math.max(1, Math.min(MAX_ZOOM, pinch.zoom * pair.distance / pinch.distance));
+      center.classList.toggle('touch-zoomed', zoom > 1);
+      if (zoom > 1) {
+        setPreviewSize({ width: pinch.width * zoom, height: pinch.height * zoom });
+        const bounds = canvas.getBoundingClientRect();
+        center.scrollLeft += bounds.left + bounds.width * pinch.u - pair.x;
+        center.scrollTop += bounds.top + bounds.height * pinch.v - pair.y;
+      } else {
+        if (isMobileEditPreview()) clearPreviewSizing();
+        else setPreviewSize(pinch);
+        center.scrollTo(0, 0);
+      }
+      updateToolbar();
+    }, { passive: false });
+    const endPinch = () => {
+      if (!pinch) return;
+      pinch = null;
+      syncOverlaySize();
+    };
+    center.addEventListener('touchend', endPinch);
+    center.addEventListener('touchcancel', endPinch);
+
     window.refreshDesktopPreviewAfterCanvasRedraw = () => {
       const dimensionsChanged = canvas.width !== lastCanvasWidth || canvas.height !== lastCanvasHeight;
       lastCanvasWidth = canvas.width;
@@ -26815,6 +26886,7 @@ const htmlSrc = unwrapUrl(toAbsoluteUrl(htmlSrcRaw, referrer));
       if (!dimensionsChanged || !wrap.classList.contains('visible')) return;
 
       cancelAnimationFrame(redrawFitFrame);
+      if (center.classList.contains('touch-zoomed')) return fitPreview();
       redrawFitFrame = requestAnimationFrame(() => {
         const previousZoom = desktopQuery.matches ? zoom : 1;
         fitSize = null;
@@ -26857,6 +26929,7 @@ const htmlSrc = unwrapUrl(toAbsoluteUrl(htmlSrcRaw, referrer));
     if (historyPanels) {
       new MutationObserver(() => {
         if (!wrap.classList.contains('visible')) return;
+        if (center.classList.contains('touch-zoomed')) return;
         const previousZoom = desktopQuery.matches ? zoom : 1;
         fitSize = null;
         center.classList.remove('desktop-preview-zoomed');
