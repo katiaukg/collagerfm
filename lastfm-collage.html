@@ -1539,14 +1539,52 @@
 #header-panel-grip { width: 28px; height: 22px; min-height: 22px; padding: 0; border: 0; background: transparent; color: #aaa; cursor: grab; touch-action: none; font-size: 19px; }
 #header-panel-grip:active { cursor: grabbing; color: white; }
 #interactive-header-control-panel.detached { position: fixed; z-index: 882; }
-#interactive-header-items .interactive-header-item { background: transparent; border-radius: 3px; }
-#interactive-header-items .interactive-header-item.selected { background: transparent; border: 2px solid #296cff; box-shadow: 0 0 0 1px #fff9; }
+#interactive-header-layer.grid-hidden :is(#interactive-header-items, #header-height-edge) { display: none; }
+#interactive-header-items .interactive-header-item {
+  min-width: 0; min-height: 0; border: none; background: transparent; transition: none;
+}
+#interactive-header-items .interactive-header-item:not(.selected):hover {
+  outline: 1px solid var(--interactive-guide-color); outline-offset: 2px;
+}
+#interactive-header-items .selected::before {
+  content: ''; position: absolute; inset: -2px; pointer-events: none;
+  --dash-x: linear-gradient(to right, white 50%, black 50%);
+  --dash-y: linear-gradient(to bottom, white 50%, black 50%);
+  background: var(--dash-x) 0 0 / 8px 1px repeat-x, var(--dash-x) 0 100% / 8px 1px repeat-x,
+              var(--dash-y) 0 0 / 1px 8px repeat-y, var(--dash-y) 100% 0 / 1px 8px repeat-y;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #interactive-header-items .selected:not(.locked)::before { animation: header-selection 1s steps(8) infinite; }
+}
+@keyframes header-selection {
+  to { background-position: 8px 0, -8px 100%, 0 -8px, 100% 8px; }
+}
+.interactive-header-guide.snapped { opacity: 1; background: #ff75bf; box-shadow: 0 0 0 1px #0003; }
+#header-height-edge {
+  position: absolute; width: 48px; height: 16px; transform: translate(-50%, -50%);
+  touch-action: none; pointer-events: auto; cursor: ns-resize;
+}
+#header-height-edge.vertical { transform: translate(-50%, -50%) rotate(90deg); cursor: ew-resize; }
+#header-height-edge::after {
+  content: ''; position: absolute; inset: 6px 5px; border-radius: 3px; background: white; box-shadow: 0 0 0 1px #0009;
+}
+#header-height-edge:hover::after { background: #ffa4a8; }
 #interactive-header-items .interactive-header-item-label,
 #interactive-header-items .interactive-header-size-editor,
 #interactive-header-items .interactive-header-rotate-handle,
 #interactive-header-items .interactive-header-lock-handle { display: none; }
-#interactive-header-items .interactive-header-resize-handle { background: #296cff; border: 2px solid white; border-radius: 50%; width: 18px; height: 18px; right: -9px; bottom: -9px; }
-#interactive-header-items .interactive-header-resize-handle svg { width: 11px; height: 11px; }
+#interactive-header-items .interactive-header-resize-handle {
+  background: transparent; border: 0; width: 24px; height: 24px; right: -14px; bottom: -14px;
+}
+#interactive-header-items .interactive-header-resize-handle::after {
+  content: ''; position: absolute; inset: 7px; border: 1px solid #222; border-radius: 2px; background: white;
+}
+#interactive-header-items .interactive-header-resize-handle:hover::after { inset: 6px; }
+#interactive-header-items .interactive-header-resize-handle svg { display: none; }
+#interactive-header-items .selected.locked .interactive-header-lock-handle {
+  display: grid; place-items: center; top: -10px; left: auto; right: -10px;
+  background: #19191c; border: 1px solid white; border-radius: 4px;
+}
 @media (max-width: 47.999rem) {
   #header-box-toolbar button { flex-basis: 40px; width: 40px; height: 40px; }
   #header-box-toolbar select, #header-box-size { height: 40px; }
@@ -12307,6 +12345,7 @@ function resetVisual() {
   headerInteractiveGuidesEnabled = DEFAULTS.headerInteractiveGuidesEnabled;
   headerTextRotation = DEFAULTS.headerTextRotation;
   headerInteractiveLayout = {};
+  headerEditor.clear();
   if (headerInteractiveChk) headerInteractiveChk.checked = headerInteractiveEnabled;
   document.querySelectorAll('#header-position-toggle button').forEach(b => b.classList.toggle('active', b.dataset.pos === DEFAULTS.headerPosition));
   document.querySelectorAll('#header-text-rotation-toggle button').forEach(b => b.classList.toggle('active', b.dataset.rotation === DEFAULTS.headerTextRotation));
@@ -15491,16 +15530,19 @@ function drawInteractiveHeaderComposition(ctx, headerRect, headerLabel, headerFo
     components.map(component => component.key).join(','),
   ].join(':');
   const measureComponent = (component, size, rotation) => {
-    let boxW;
-    let boxH;
+    let boxW, boxH;
     ctx.save();
     if (component.kind === 'logo') {
       boxW = measureHeaderLogo(ctx, size, component.logoType);
       boxH = size;
     } else {
-      ctx.font = `${headerWeight} ${size}px ${headerFontCss}`;
-      boxW = Math.max(8, ctx.measureText(component.text).width);
-      boxH = Math.max(8, size * 1.15);
+      ctx.font = headerWeight + ' ' + size + 'px ' + headerFontCss;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      const m = ctx.measureText(component.text);
+      const stroke = headerTextOutlineState.enabled ? Number(headerTextOutlineState.width) : 0;
+      boxW = (m.actualBoundingBoxLeft + m.actualBoundingBoxRight || m.width) + stroke;
+      boxH = (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent || size) + stroke;
     }
     if (rotation) [boxW, boxH] = [boxH, boxW];
     ctx.restore();
@@ -15513,7 +15555,7 @@ function drawInteractiveHeaderComposition(ctx, headerRect, headerLabel, headerFo
       && component.key !== 'standard-username'
       && parseInt(headerFontSlider.value, 10) > 0;
     const rotation = getInteractiveComponentRotation(saved, contextKey);
-    const useSavedSize = headerInteractiveGridVisible || locked;
+    const useSavedSize = saved?.sized || locked;
     let size = Math.max(5, Math.min(160, Number(useSavedSize ? (saved?.size ?? component.size) : component.size)));
     let { boxW, boxH } = measureComponent(component, size, rotation);
     const maxW = Math.max(12, headerRect.w - 20);
@@ -15550,9 +15592,9 @@ function drawInteractiveHeaderComposition(ctx, headerRect, headerLabel, headerFo
       + gap * Math.max(0, group.length - 1);
     let dimensions = getDimensions();
     let total = getTotal(dimensions);
-    while (!headerInteractiveGridVisible && total > available) {
+    while (total > available) {
       const candidates = group
-        .filter(component => !component.locked && !component.preserveManualTextSize && component.size > 5)
+        .filter(component => !component.saved?.manual && !component.locked && !component.preserveManualTextSize && component.size > 5)
         .sort((a, b) => {
           const aAxis = horizontal ? a.boxW : a.boxH;
           const bAxis = horizontal ? b.boxW : b.boxH;
@@ -15581,7 +15623,7 @@ function drawInteractiveHeaderComposition(ctx, headerRect, headerLabel, headerFo
   measured.forEach(component => {
     const fallback = defaults.get(component.key) || { x: .5, y: .5 };
     const { saved, locked, size, rotation, boxW, boxH } = component;
-    const useSavedPosition = saved?.context === contextKey && (headerInteractiveGridVisible || locked);
+    const useSavedPosition = saved?.context === contextKey && (saved.manual || locked);
     const nx = useSavedPosition ? Number(saved.x) : fallback.x;
     const ny = useSavedPosition ? Number(saved.y) : fallback.y;
     const halfX = Math.min(.48, (boxW / 2 + 5) / Math.max(1, headerRect.w));
@@ -15590,10 +15632,13 @@ function drawInteractiveHeaderComposition(ctx, headerRect, headerLabel, headerFo
     const rawY = Number.isFinite(ny) ? ny : fallback.y;
     const x = locked ? rawX : Math.max(halfX, Math.min(1 - halfX, rawX));
     const y = locked ? rawY : Math.max(halfY, Math.min(1 - halfY, rawY));
-    if (headerInteractiveGridVisible || locked || saved?.context !== contextKey) {
-      headerInteractiveLayout[component.key] = { x, y, size, rotation, context: contextKey, locked };
-    } else {
-      headerInteractiveLayout[component.key] = { ...saved, size, rotation, context: contextKey, locked };
+    if (recordModel) {
+      // Keep the requested size when a rotated element has to shrink to fit.
+      headerInteractiveLayout[component.key] = {
+        x, y, rotation, context: contextKey, locked,
+        size: saved?.sized && !locked ? saved.size : size,
+        sized: !!saved?.sized, manual: !!saved?.manual,
+      };
     }
     const centerX = headerRect.x + x * headerRect.w;
     const centerY = headerRect.y + y * headerRect.h;
@@ -15607,9 +15652,12 @@ function drawInteractiveHeaderComposition(ctx, headerRect, headerLabel, headerFo
     } else {
       ctx.font = `${headerWeight} ${size}px ${headerFontCss}`;
       ctx.fillStyle = component.color;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      drawHeaderTextWithOutline(ctx, component.text, 0, 0);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      const m = ctx.measureText(component.text);
+      drawHeaderTextWithOutline(ctx, component.text,
+        (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2,
+        (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
     }
     ctx.restore();
     rendered.push({ ...component, x, y, size, rotation, boxW, boxH, saved: undefined });
@@ -17810,8 +17858,128 @@ let interactiveHeaderIdleTimer = 0;
 let interactiveHeaderDrag = null;
 let interactiveHeaderTransform = null;
 let interactiveHeaderSelectedKey = '';
-let interactiveHeaderCollisionTimer = 0;
 let interactiveHeaderRedrawFrame = 0;
+
+const headerEditor = (() => {
+  const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+  const bar = document.getElementById('header-box-toolbar');
+  const edge = document.createElement('div');
+  edge.id = 'header-height-edge';
+  document.getElementById('interactive-header-layer').append(edge);
+  function setHeight(value) {
+    headerHeightSlider.value = clamp(Math.round(value / 2) * 2, 40, 200);
+    headerHeightVal.textContent = headerHeightSlider.value + 'px';
+    syncHeaderImageSizeHint();
+  }
+
+  const past = [], future = [];
+  let group = '', lastChange = 0;
+  const snapshot = () => ({
+    key: interactiveHeaderSelectedKey, height: headerHeightSlider.value,
+    boxes: JSON.parse(JSON.stringify(headerInteractiveLayout))
+  });
+  function clear() {
+    past.length = future.length = 0;
+    group = '';
+  }
+  function remember(action = '') {
+    const now = performance.now();
+    const name = action + ':' + interactiveHeaderSelectedKey;
+    if (!action || group !== name || now - lastChange > 400) {
+      past.push(snapshot());
+      if (past.length > 80) past.shift();
+    }
+    future.length = 0;
+    lastChange = now;
+    group = name;
+  }
+  function travel(from, to) {
+    if (!from.length) return;
+    to.push(snapshot());
+    const state = from.pop();
+    headerInteractiveLayout = state.boxes;
+    interactiveHeaderSelectedKey = state.key;
+    setHeight(state.height);
+    group = '';
+    scheduleInteractiveHeaderRedraw();
+  }
+  function clearGuides() {
+    document.querySelectorAll('.interactive-header-guide').forEach(el => {
+      el.style.removeProperty('left');
+      el.style.removeProperty('top');
+      el.classList.remove('snapped');
+    });
+  }
+  function snap(c, axis, value, rect, bypass) {
+    const horizontal = axis === 'x';
+    const size = horizontal ? 'boxW' : 'boxH';
+    const length = horizontal ? 'w' : 'h';
+    const half = c[size] / 2 / rect.internal[length];
+    const limit = Math.min(.48, half + 5 / rect.internal[length]);
+    const guide = document.querySelector('.interactive-header-guide-' + axis);
+    const prop = horizontal ? 'left' : 'top';
+    guide.classList.remove('snapped');
+    guide.style.removeProperty(prop);
+    if (!headerInteractiveGuidesEnabled || bypass) return clamp(value, limit, 1-limit);
+    const points = [.5, 5/rect.internal[length], 1-5/rect.internal[length]];
+    for (const other of lastInteractiveHeaderModel.components) {
+      if (other.key === c.key) continue;
+      const h = other[size] / 2 / rect.internal[length];
+      points.push(other[axis], other[axis]-h, other[axis]+h);
+    }
+    let best = 5 / rect[length], result = value;
+    for (const p of points) {
+      for (const offset of [0, -half, half]) {
+        const delta = Math.abs(p - offset - value);
+        if (delta >= best || p-offset < limit || p-offset > 1-limit) continue;
+        best = delta;
+        result = p - offset;
+        guide.style[prop] = p * 100 + '%';
+        guide.classList.add('snapped');
+      }
+    }
+    return clamp(result, limit, 1-limit);
+  }
+
+  function placeEdge(rect) {
+    const vertical = isLateralHeaderPosition();
+    edge.classList.toggle('vertical', vertical);
+    edge.style.left = (rect.x + rect.w * (vertical ? Number(headerPosition === 'left') : .5)) + 'px';
+    edge.style.top = (rect.y + rect.h * (vertical ? .5 : Number(headerPosition === 'top'))) + 'px';
+  }
+  let active = false;
+  document.addEventListener('pointerdown', event => {
+    active = !!event.target.closest('#interactive-header-layer, #interactive-header-control-panel, #header-box-toolbar');
+  }, true);
+  document.addEventListener('keydown', event => {
+    if (!headerInteractiveGridVisible || !headerInteractiveEnabled || bar.hidden ||
+        (!active && !bar.contains(event.target)) || interactiveHeaderDrag || interactiveHeaderTransform ||
+        event.altKey || event.target.closest('input, textarea, select, [contenteditable=true], [role=dialog]')) return;
+    const key = event.key.toLowerCase();
+    if (event.ctrlKey || event.metaKey) {
+      if (key === 'y' || (key === 'z' && event.shiftKey)) travel(future, past);
+      else if (key === 'z') travel(past, future);
+      else return;
+    } else {
+      const dir = { arrowleft: [-1,0], arrowright: [1,0], arrowup: [0,-1], arrowdown: [0,1] }[key];
+      if (!dir) return;
+      const layout = headerInteractiveLayout[interactiveHeaderSelectedKey];
+      const c = getInteractiveComponent(interactiveHeaderSelectedKey);
+      if (!layout || !c || layout.locked) return;
+      remember('move');
+      const { w, h } = lastInteractiveHeaderModel.headerRect;
+      const step = event.shiftKey ? 10 : 1;
+      const dx = Math.min(.48, (c.boxW/2 + 5)/w), dy = Math.min(.48, (c.boxH/2 + 5)/h);
+      layout.x = clamp(layout.x + dir[0] * step / w, dx, 1-dx);
+      layout.y = clamp(layout.y + dir[1] * step / h, dy, 1-dy);
+      layout.manual = true;
+      scheduleInteractiveHeaderRedraw();
+    }
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+  return { remember, clear, snap, clearGuides, setHeight, edge, placeEdge };
+})();
 
 function wakeInteractiveHeaderEditor() {
   const layer = document.getElementById('interactive-header-layer');
@@ -17837,8 +18005,9 @@ function getInteractiveHeaderCssRect(layer, model = lastInteractiveHeaderModel) 
   const headerSize = Number(canvas.dataset.headerHeight) || parseInt(headerHeightSlider?.value || 0);
   const position = canvas.dataset.headerPosition || headerPosition;
   const internal = model?.headerRect || getHeaderRect(canvas.width, canvas.height, headerSize, position);
-  const scaleX = layer.clientWidth / canvas.width;
-  const scaleY = layer.clientHeight / canvas.height;
+  const bounds = layer.getBoundingClientRect();
+  const scaleX = bounds.width / canvas.width;
+  const scaleY = bounds.height / canvas.height;
   return {
     x: internal.x * scaleX, y: internal.y * scaleY,
     w: internal.w * scaleX, h: internal.h * scaleY,
@@ -17946,8 +18115,8 @@ function positionInteractiveHeaderTools(layer, rect) {
 }
 
 function updateInteractiveHeaderItemPosition(element, component, headerRect) {
-  const width = Math.max(34, component.boxW * headerRect.scaleX);
-  const height = Math.max(20, component.boxH * headerRect.scaleY);
+  const width = component.boxW * headerRect.scaleX;
+  const height = component.boxH * headerRect.scaleY;
   element.classList.toggle('interactive-header-controls-left', component.x > .68);
   element.style.width = `${width}px`;
   element.style.height = `${height}px`;
@@ -17976,9 +18145,17 @@ function syncInteractiveHeaderEditor() {
   layer.style.setProperty('--interactive-guide-color-40', hexToRgba(guideColor, .4));
   positionInteractiveHeaderGuides(layer, rect);
   positionInteractiveHeaderTools(layer, rect);
-  layer.classList.toggle('grid-hidden', !headerInteractiveGridVisible);
+  layer.classList.toggle('grid-hidden', !headerInteractiveEnabled || !headerInteractiveGridVisible);
   document.getElementById('header-box-toolbar').hidden = !headerInteractiveEnabled || !headerInteractiveGridVisible;
-  if (!headerInteractiveEnabled || !lastInteractiveHeaderModel || interactiveHeaderDrag || interactiveHeaderTransform) {
+  if (rect) headerEditor.placeEdge(rect);
+  if (interactiveHeaderTransform || interactiveHeaderDrag) {
+    const gesture = interactiveHeaderTransform || interactiveHeaderDrag;
+    const live = getInteractiveComponent(gesture.key);
+    if (live && rect) updateInteractiveHeaderItemPosition(gesture.item, live, rect);
+    syncHeaderBoxToolbar();
+    return;
+  }
+  if (!headerInteractiveEnabled || !lastInteractiveHeaderModel) {
     if (!headerInteractiveEnabled) itemsHost.replaceChildren();
     // A prévia pode ter acabado de mudar de escala antes do primeiro desenho
     // do cabeçalho. Reconstrói o modelo para que o editor nunca dependa do zoom.
@@ -18014,7 +18191,7 @@ function syncHeaderBoxToolbar() {
   const layer = document.getElementById('interactive-header-layer');
   const components = lastInteractiveHeaderModel?.components || [];
   if (toolbar.parentElement !== document.body) document.body.append(toolbar);
-  toolbar.hidden = !headerInteractiveEnabled || !headerInteractiveGridVisible || !components.length;
+  toolbar.hidden = !headerInteractiveEnabled || !headerInteractiveGridVisible || !components.length || !layer.classList.contains('visible');
   if (toolbar.hidden) return;
   const select = document.getElementById('header-box-selection');
   if (!components.some(component => component.key === interactiveHeaderSelectedKey)) {
@@ -18039,6 +18216,7 @@ function syncHeaderBoxToolbar() {
     lock.innerHTML = item.querySelector('[data-header-action="lock"]').innerHTML;
   }
   rotate.disabled = locked;
+  toolbar.querySelectorAll('[data-header-step]').forEach(step => step.disabled = locked);
   lock.setAttribute('aria-pressed', String(locked));
   lock.title = lock.ariaLabel = uiText(locked ? 'Desafixar' : 'Fixar');
   input.ariaLabel = uiText('Tamanho em pixels');
@@ -18146,6 +18324,7 @@ document.getElementById('header-panel-grip').addEventListener('pointerdown', eve
     grip.removeEventListener('pointermove', move);
     grip.removeEventListener('pointerup', end);
     grip.removeEventListener('pointercancel', end);
+    syncHeaderBoxToolbar();
   };
   grip.addEventListener('pointermove', move);
   grip.addEventListener('pointerup', end);
@@ -18155,6 +18334,8 @@ document.getElementById('header-box-size').addEventListener('change', event => {
   const component = getInteractiveComponent(interactiveHeaderSelectedKey);
   const layout = headerInteractiveLayout[interactiveHeaderSelectedKey];
   if (!component || !layout || layout.locked) return;
+  headerEditor.remember('size');
+  layout.manual = layout.sized = true;
   layout.size = component.size = Math.max(5, Math.min(160, Math.round(Number(event.target.value) || component.size)));
   event.target.value = component.size;
   scheduleInteractiveHeaderRedraw();
@@ -18164,7 +18345,6 @@ document.getElementById('header-box-size').addEventListener('keydown', event => 
 });
 for (const action of ['rotate', 'lock']) {
   document.getElementById(`header-box-${action}`).addEventListener('click', () => {
-    syncHeaderBoxToolbar();
     const item = Array.from(document.querySelectorAll('.interactive-header-item')).find(el => el.dataset.key === interactiveHeaderSelectedKey);
     item?.querySelector(`[data-header-action="${action}"]`)?.click();
   });
@@ -18230,6 +18410,7 @@ function nudgeOverlappedInteractiveItems(draggedElement, dragMovement = { x: 0, 
         : draggedRect.bottom - targetRect.top + gap;
       layout.y = Math.max(half, Math.min(1 - half, layout.y + sign * distance / headerRect.h));
     }
+    layout.manual = true;
     component.x = layout.x;
     component.y = layout.y;
     updateInteractiveHeaderItemPosition(target, component, headerRect);
@@ -18271,6 +18452,8 @@ document.getElementById('interactive-header-items')?.addEventListener('click', e
   if (!component || !layout) return;
   event.preventDefault();
   event.stopPropagation();
+  headerEditor.remember();
+  layout.manual = layout.sized = true;
   layout.locked = !layout.locked;
   component.locked = layout.locked;
   selectInteractiveHeaderItem(key);
@@ -18289,6 +18472,8 @@ document.getElementById('interactive-header-items')?.addEventListener('click', e
   event.preventDefault();
   event.stopPropagation();
   selectInteractiveHeaderItem(key);
+  headerEditor.remember();
+  layout.manual = layout.sized = true;
   const current = normalizeInteractiveHeaderRotation(layout.rotation ?? component.rotation);
   layout.rotation = current === 0 ? 90 : (current === 90 ? -90 : 0);
   component.rotation = layout.rotation;
@@ -18365,8 +18550,8 @@ function beginInteractiveHeaderDrag({ item, component, headerRect, pointerId, cl
     item, key: item.dataset.key, pointerId, component, headerRect,
     startClientX: clientX, startClientY: clientY,
     lastClientX: clientX, lastClientY: clientY,
-    offsetX: clientX - itemRect.left - item.offsetWidth / 2,
-    offsetY: clientY - itemRect.top - item.offsetHeight / 2,
+    offsetX: clientX - itemRect.left - itemRect.width / 2,
+    offsetY: clientY - itemRect.top - itemRect.height / 2,
   };
   wakeInteractiveHeaderEditor();
 }
@@ -18431,12 +18616,12 @@ document.addEventListener('pointermove', event => {
   if (transform && event.pointerId === transform.pointerId) {
     event.preventDefault();
     const distance = Math.hypot(event.clientX - transform.centerX, event.clientY - transform.centerY);
-    const internalDelta = (distance - transform.startDistance) / Math.max(.01, transform.displayScale);
-    const size = Math.max(5, Math.min(160, Math.round(transform.startSize + internalDelta)));
+    const size = Math.max(5, Math.min(160, Math.round(transform.startSize * distance / transform.startDistance)));
     const layout = headerInteractiveLayout[transform.key];
+    if (!transform.moved) headerEditor.remember();
+    transform.moved = true;
+    layout.manual = layout.sized = true;
     layout.size = size;
-    transform.component.size = size;
-    transform.item.style.transform = `scale(${Math.max(.2, size / transform.startSize)})`;
     wakeInteractiveHeaderEditor();
     scheduleInteractiveHeaderRedraw();
     return;
@@ -18444,18 +18629,18 @@ document.addEventListener('pointermove', event => {
   const drag = interactiveHeaderDrag;
   if (!drag || event.pointerId !== drag.pointerId) return;
   event.preventDefault();
-  const layerRect = document.getElementById('interactive-header-layer').getBoundingClientRect();
+  if (!drag.moved && Math.hypot(event.clientX - drag.startClientX, event.clientY - drag.startClientY) < 2) return;
+  if (!drag.moved) headerEditor.remember();
+  drag.moved = true;
+  const layer = document.getElementById('interactive-header-layer');
+  drag.headerRect = getInteractiveHeaderCssRect(layer);
+  const layerRect = layer.getBoundingClientRect();
   const x = (event.clientX - layerRect.left - drag.headerRect.x - drag.offsetX) / drag.headerRect.w;
   const y = (event.clientY - layerRect.top - drag.headerRect.y - drag.offsetY) / drag.headerRect.h;
   const layout = headerInteractiveLayout[drag.key];
-  const halfX = Math.min(.48, drag.item.offsetWidth / 2 / Math.max(1, drag.headerRect.w));
-  const halfY = Math.min(.48, drag.item.offsetHeight / 2 / Math.max(1, drag.headerRect.h));
-  const boundedX = Math.max(halfX, Math.min(1 - halfX, x));
-  const boundedY = Math.max(halfY, Math.min(1 - halfY, y));
-  const snapThresholdX = Math.max(.015, Math.min(.05, 12 / Math.max(1, drag.headerRect.w)));
-  const snapThresholdY = Math.max(.015, Math.min(.05, 12 / Math.max(1, drag.headerRect.h)));
-  layout.x = headerInteractiveGuidesEnabled && Math.abs(boundedX - .5) <= snapThresholdX ? .5 : boundedX;
-  layout.y = headerInteractiveGuidesEnabled && Math.abs(boundedY - .5) <= snapThresholdY ? .5 : boundedY;
+  layout.manual = true;
+  layout.x = headerEditor.snap(drag.component, 'x', x, drag.headerRect, event.altKey);
+  layout.y = headerEditor.snap(drag.component, 'y', y, drag.headerRect, event.altKey);
   drag.component.x = layout.x;
   drag.component.y = layout.y;
   drag.lastClientX = event.clientX;
@@ -18469,20 +18654,17 @@ function finishInteractiveHeaderDrag(event) {
   const drag = interactiveHeaderDrag;
   if (!drag || (event.pointerId != null && event.pointerId !== drag.pointerId)) return;
   drag.item.classList.remove('dragging');
-  const nudged = nudgeOverlappedInteractiveItems(drag.item, {
-    x: drag.lastClientX - drag.startClientX,
-    y: drag.lastClientY - drag.startClientY,
-  });
+  headerEditor.clearGuides();
   interactiveHeaderDrag = null;
   wakeInteractiveHeaderEditor();
-  if (nudged) {
-    if (interactiveHeaderRedrawFrame) cancelAnimationFrame(interactiveHeaderRedrawFrame);
-    interactiveHeaderRedrawFrame = 0;
-    clearTimeout(interactiveHeaderCollisionTimer);
-    interactiveHeaderCollisionTimer = setTimeout(scheduleInteractiveHeaderRedraw, 270);
-  } else {
-    scheduleInteractiveHeaderRedraw();
+  if (!drag.moved) return;
+  if (!event.altKey) {
+    nudgeOverlappedInteractiveItems(drag.item, {
+      x: drag.lastClientX - drag.startClientX,
+      y: drag.lastClientY - drag.startClientY,
+    });
   }
+  scheduleInteractiveHeaderRedraw();
 }
 document.addEventListener('pointerup', event => {
   cancelInteractiveHeaderLongPress(event);
@@ -18513,10 +18695,9 @@ document.getElementById('interactive-header-items')?.addEventListener('pointerdo
   const centerY = rect.top + rect.height / 2;
   interactiveHeaderTransform = {
     item, key, component, pointerId: event.pointerId,
-    startSize: Math.max(5, Number(layout.size || component.size)),
+    startSize: Math.max(5, component.size),
     centerX, centerY,
     startDistance: Math.max(1, Math.hypot(event.clientX - centerX, event.clientY - centerY)),
-    displayScale: Math.max(.01, (headerRect.scaleX + headerRect.scaleY) / 2),
   };
   wakeInteractiveHeaderEditor();
 });
@@ -18533,7 +18714,7 @@ function finishInteractiveHeaderTransform(event) {
 document.addEventListener('pointerup', finishInteractiveHeaderTransform);
 document.addEventListener('pointercancel', finishInteractiveHeaderTransform);
 
-document.getElementById('interactive-header-resize')?.addEventListener('pointerdown', event => {
+function beginHeaderHeightResize(event) {
   if (event.button > 0 || !headerInteractiveEnabled || !headerInteractiveGridVisible) return;
   event.preventDefault();
   const button = event.currentTarget;
@@ -18545,13 +18726,13 @@ document.getElementById('interactive-header-resize')?.addEventListener('pointerd
     ? document.getElementById('collage-canvas').width / canvasRect.width
     : document.getElementById('collage-canvas').height / canvasRect.height;
   const direction = headerPosition === 'bottom' || headerPosition === 'right' ? -1 : 1;
+  let moved = false;
   const move = moveEvent => {
     if (moveEvent.pointerId !== event.pointerId) return;
     const current = isLateralHeaderPosition() ? moveEvent.clientX : moveEvent.clientY;
-    const size = Math.max(40, Math.min(200, Math.round(initialSize + (current - initialClient) * internalPerCss * direction)));
-    headerHeightSlider.value = size;
-    headerHeightVal.textContent = `${size}px`;
-    syncHeaderImageSizeHint();
+    if (!moved) headerEditor.remember();
+    moved = true;
+    headerEditor.setHeight(initialSize + (current - initialClient) * internalPerCss * direction);
     wakeInteractiveHeaderEditor();
     scheduleInteractiveHeaderRedraw();
   };
@@ -18564,7 +18745,9 @@ document.getElementById('interactive-header-resize')?.addEventListener('pointerd
   document.addEventListener('pointermove', move, { passive: true });
   document.addEventListener('pointerup', end);
   document.addEventListener('pointercancel', end);
-});
+}
+headerEditor.edge.addEventListener('pointerdown', beginHeaderHeightResize);
+document.getElementById('interactive-header-resize').addEventListener('pointerdown', beginHeaderHeightResize);
 
 // Mantém o canvas de overlay com o mesmo tamanho (real + exibido) do canvas principal
 function syncOverlaySize() {
@@ -24648,6 +24831,11 @@ const htmlSrc = unwrapUrl(toAbsoluteUrl(htmlSrcRaw, referrer));
     if (typeof js.headerInteractiveGuidesEnabled === 'boolean') headerInteractiveGuidesEnabled = js.headerInteractiveGuidesEnabled;
     if (js.headerInteractiveLayout && typeof js.headerInteractiveLayout === 'object') {
       headerInteractiveLayout = JSON.parse(JSON.stringify(js.headerInteractiveLayout));
+      // Legacy presets used grid visibility to distinguish manual placement.
+      for (const entry of Object.values(headerInteractiveLayout)) {
+        if (entry?.context && entry.manual == null) entry.manual = entry.sized = !!(headerInteractiveGridVisible || entry.locked);
+      }
+      headerEditor.clear();
     }
 
     if (js.outlineState) outlineState = JSON.parse(JSON.stringify(js.outlineState));
