@@ -27,6 +27,7 @@ function entryMode(entry) {
 }
 function coverNode(url) {
   const cover = element('div', 'cover');
+  cover.setAttribute('aria-hidden', 'true');
   const safeUrl = clean(url, 2000);
   if (safeUrl) {
     const image = document.createElement('img');
@@ -102,31 +103,35 @@ async function persistRuleControl(key, field, enabled, removeOperation = false) 
   render();
 }
 function emptyCard(message) { return element('div', 'empty', xt(message)); }
-function cardShell(coverUrl) {
-  const card = element('article', 'card');
-  const layout = element('div', 'card-layout');
-  const copy = element('div', 'card-copy');
-  layout.append(coverNode(coverUrl), copy);
-  card.append(layout);
-  return { card, copy };
+function activityRow(coverUrl, title, subtitle) {
+  const row = element('article', 'activity-row');
+  const identity = element('div', 'identity');
+  identity.append(element('h3', '', title));
+  if (subtitle) identity.append(element('span', 'meta', subtitle));
+  row.append(coverNode(coverUrl), identity);
+  return row;
 }
 function renderHistoryCard(entry) {
-  const { card, copy } = cardShell(entry?.coverUrl);
-  const head = element('div', 'card-head');
-  head.append(
-    element('h3', '', xt(clean(entry?.title) || 'Ação da extensão')),
-    element('span', `state${entry?.ok ? '' : ' off'}`, xt(entry?.ok ? 'Concluída' : 'Erro'))
+  const target = clean(entry?.target);
+  const title = xt(clean(entry?.title) || 'Ação da extensão');
+  const mode = xt(entryMode(entry) === 'automatic' ? 'Automático' : 'Manual');
+  const row = activityRow(entry?.coverUrl, target || title, mode);
+  const operation = element('div', 'operation');
+  if (target) operation.append(element('strong', '', title));
+  operation.append(element('p', 'message', xt(entry?.restoredAt ? 'Este scrobble foi recolocado no Last.fm.' : clean(entry?.message))));
+  const result = element('div', 'result');
+  result.append(
+    element('span', `state${entry?.ok ? '' : ' off'}`, xt(entry?.ok ? 'Concluída' : 'Erro')),
+    element('time', '', formatDate(entry?.timestamp))
   );
-  copy.append(head, element('time', '', formatDate(entry?.timestamp)));
-  const target = element('div', 'detail', clean(entry?.target));
-  if (target.textContent) copy.append(target);
-  copy.append(element('p', 'message', xt(entry?.restoredAt ? 'Este scrobble foi recolocado no Last.fm.' : clean(entry?.message))));
-  copy.append(element('span', 'history-kind', xt(entryMode(entry) === 'automatic' ? 'Automático' : 'Manual')));
-  return card;
+  row.append(operation, result);
+  return row;
 }
 function renderRuleCard(rule, field, description) {
-  const { card, copy } = cardShell(rule?.coverUrl);
-  const head = element('div', 'card-head');
+  const album = ruleAlbum(rule);
+  const since = activationDate(rule, field);
+  const meta = [album ? xt(`Álbum: ${album}`) : '', since ? xt(`Ativa desde ${since}`) : ''].filter(Boolean).join(' · ');
+  const row = activityRow(rule?.coverUrl, ruleLabel(rule), meta);
   const active = Boolean(rule?.[field]);
   const pendingKey = `${rule.key}|${field}`;
   const actions = element('div', 'rule-actions');
@@ -140,16 +145,10 @@ function renderRuleCard(rule, field, description) {
   remove.type = 'button'; remove.disabled = pendingControls.has(pendingKey);
   remove.dataset.key = rule.key; remove.dataset.field = field;
   remove.setAttribute('aria-label', xt(`Excluir operação de ${ruleLabel(rule)}`));
+  remove.title = remove.getAttribute('aria-label');
   actions.append(toggleLabel, remove);
-  head.append(element('h3', '', ruleLabel(rule)), actions);
-  copy.append(head);
-  const detail = element('div', 'detail', description(rule));
-  if (detail.textContent) copy.append(detail);
-  const album = ruleAlbum(rule);
-  const since = activationDate(rule, field);
-  const meta = element('span', 'meta', [album ? xt(`Álbum: ${album}`) : '', since ? xt(`Ativa desde ${since}`) : ''].filter(Boolean).join(' · '));
-  if (meta.textContent) copy.append(meta);
-  return card;
+  row.append(element('div', 'detail', description(rule)), actions);
+  return row;
 }
 function renderList(name, items, renderer, emptyMessage) {
   const list = document.querySelector(`[data-list="${name}"]`);
@@ -164,9 +163,13 @@ function render() {
   renderList('changed', changed, rule => renderRuleCard(rule, 'applyMetadataCorrection', correctionDescription), 'Nenhuma correção automática foi configurada.');
   renderList('deleted', deleted, rule => renderRuleCard(rule, 'deleteFutureScrobbles', candidate => xt(`Mesmo metadata de ${ruleLabel(candidate)}`)), 'Nenhuma exclusão automática foi configurada.');
 }
+function markSelected(button, active) {
+  button.classList.toggle('active', active);
+  button.setAttribute('aria-pressed', String(active));
+}
 function selectView(view) {
   const target = ['history', 'changed', 'deleted'].includes(view) ? view : 'history';
-  document.querySelectorAll('.tab').forEach(button => button.classList.toggle('active', button.dataset.view === target));
+  document.querySelectorAll('.tab').forEach(button => markSelected(button, button.dataset.view === target));
   document.querySelectorAll('.view').forEach(panel => panel.classList.toggle('active', panel.dataset.panel === target));
 }
 function load() {
@@ -179,7 +182,7 @@ function load() {
 
 const params = new URLSearchParams(location.search);
 historyMode = ['manual', 'automatic', 'all'].includes(params.get('mode')) ? params.get('mode') : 'all';
-document.querySelectorAll('[data-history-mode]').forEach(button => button.classList.toggle('active', button.dataset.historyMode === historyMode));
+document.querySelectorAll('[data-history-mode]').forEach(button => markSelected(button, button.dataset.historyMode === historyMode));
 selectView(params.get('view'));
 
 document.querySelector('.tabs').addEventListener('click', event => {
@@ -190,14 +193,23 @@ document.querySelector('.history-filter').addEventListener('click', event => {
   const button = event.target.closest('[data-history-mode]');
   if (!button) return;
   historyMode = button.dataset.historyMode;
-  document.querySelectorAll('[data-history-mode]').forEach(candidate => candidate.classList.toggle('active', candidate === button));
+  document.querySelectorAll('[data-history-mode]').forEach(candidate => markSelected(candidate, candidate === button));
   render();
 });
-document.querySelector('.clear-history').addEventListener('click', () => {
-  const menu = document.querySelector('.clear-menu');
-  menu.hidden = !menu.hidden;
+const clearButton = document.querySelector('.clear-history');
+const clearMenu = document.querySelector('.clear-menu');
+function showClearOptions(open) {
+  clearMenu.hidden = !open;
+  clearButton.setAttribute('aria-expanded', String(open));
+}
+clearButton.addEventListener('click', () => showClearOptions(clearMenu.hidden));
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !clearMenu.hidden) {
+    showClearOptions(false);
+    clearButton.focus();
+  }
 });
-document.querySelector('.clear-menu').addEventListener('click', async event => {
+clearMenu.addEventListener('click', async event => {
   const button = event.target.closest('[data-clear-scope]');
   if (!button) return;
   const scope = button.dataset.clearScope;
@@ -205,7 +217,7 @@ document.querySelector('.clear-menu').addEventListener('click', async event => {
   if (!window.confirm(xt(`Deseja excluir o histórico ${label} da extensão?`))) return;
   historyEntries = scope === 'all' ? [] : historyEntries.filter(entry => entryMode(entry) !== scope);
   await storageSet({ [HISTORY_STORAGE_KEY]: historyEntries });
-  document.querySelector('.clear-menu').hidden = true;
+  showClearOptions(false);
   render();
 });
 document.querySelector('main').addEventListener('change', async event => {

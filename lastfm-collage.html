@@ -118,16 +118,8 @@
     fill: none; stroke: currentColor; stroke-width: 2;
     stroke-linecap: round; stroke-linejoin: round; vertical-align: -0.14em;
   }
-  .type-btn-label { gap: 5px; }
-  .new-sub-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
-  .source-btn .ui-icon { margin-left: 4px; }
   .warning .ui-icon { margin-right: 6px; }
   .icon-text { display: inline-flex; align-items: center; gap: 6px; }
-  .extension-dependent-action:disabled {
-    opacity: .42 !important;
-    cursor: not-allowed !important;
-    filter: saturate(.45);
-  }
   .settings-transfer-control {
     height: 28px; display: flex; align-items: stretch; gap: 2px; overflow: visible;
     border: 0; border-radius: 0; background: transparent;
@@ -254,58 +246,6 @@
     transition: color .15s, background .15s;
   }
   .eye-toggle-btn:hover { color: var(--text); background: #ffffff0d; }
-  .type-toggle { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; }
-  .type-btn[data-type="new_artists"] { grid-column: 1 / -1; }
-  .type-btn {
-    position: relative;
-    border-radius: 8px; border: 2px solid var(--border);
-    background: var(--surface2); color: var(--muted);
-    font-family: inherit; font-size: 11px; font-weight: 600;
-    cursor: pointer; transition: all .2s;
-    display: flex; align-items: stretch;
-    overflow: hidden; padding: 0; min-height: 38px;
-  }
-  .type-btn-label {
-    flex: 1; display: flex; align-items: center; gap: 4px;
-    padding: 8px 4px 8px 6px;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    pointer-events: none;
-  }
-  .type-btn-label .ui-icon { width: 11px; height: 11px; flex: 0 0 11px; }
-  .type-btn[data-type="artists"].active { border-color: var(--artist); color: var(--artist); background: #f5e04210; }
-  .type-btn[data-type="albums"].active  { border-color: var(--album);  color: var(--album);  background: #f5424210; }
-  .type-btn[data-type="tracks"].active  { border-color: var(--track);  color: var(--track);  background: #426cf510; }
-  .type-btn[data-type="new_artists"].active { border-color: var(--new); color: var(--new); background: color-mix(in srgb, var(--new) 10%, transparent); }
-  .type-btn[data-type="specific_artists"] { grid-column: 1 / -1; }
-  .type-special-row {
-    grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 4px;
-  }
-  .type-btn[data-type="new_artists"] .type-btn-label,
-  .type-btn[data-type="specific_artists"] .type-btn-label {
-    justify-content: center;
-    padding-left: 0;
-  }
-  #new-subtype-row,
-  #specific-subtype-row { grid-column: 1 / -1; }
-  .type-btn[data-type="specific_artists"].active { border-color: var(--specific); color: var(--specific); background: color-mix(in srgb, var(--specific) 10%, transparent); }
-  .type-btn[data-type="recent"].active { border-color: var(--recent); color: var(--recent); background: color-mix(in srgb, var(--recent) 10%, transparent); }
-  .type-btn[data-type="loved"].active { border-color: var(--loved); color: var(--loved); background: color-mix(in srgb, var(--loved) 10%, transparent); }
-  .type-btn[data-type="obsessions"].active { border-color: var(--obsessions); color: var(--obsessions); background: color-mix(in srgb, var(--obsessions) 10%, transparent); }
-  .type-special-row .type-btn { font-size: 10px; }
-  .type-special-row .type-btn-label {
-    justify-content: flex-start;
-    gap: 3px;
-    padding-inline: 4px 2px;
-  }
-  .type-special-row .type-btn-label .ui-icon { width: 10px; height: 10px; flex-basis: 10px; }
-  .type-special-row .color-swatch { width: 15px; }
-  .type-toggle > .type-btn .color-swatch { width: 16px; }
-  @media (max-width: 24rem) {
-    .type-special-row { grid-template-columns: 1fr; }
-  }
   .preset-section { position: relative; }
   .preset-controls { display: flex; align-items: stretch; gap: 6px; }
   .preset-select { position: relative; flex: 1; min-width: 0; }
@@ -504,31 +444,6 @@
   .history-rule-selected .history-search-thumb { width:44px;height:44px;grid-column:1;grid-row:1/3; }
   .history-rule-selected .history-search-thumb { width:46px;height:46px; }
 
-  /* Fontes de imagem (botões multi-seleção por tipo) */
-  .source-toggle-group { display: none; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
-  .source-toggle-group.visible { display: flex; }
-  .source-btn {
-    border-radius: 7px; border: 1.5px solid var(--border);
-    background: var(--surface2); color: var(--muted);
-    font-family: inherit; font-size: 11px; font-weight: 600;
-    cursor: pointer; transition: all .15s;
-    padding: 6px 10px;
-  }
-  .source-btn.active { border-color: #4caf50; color: #4caf50; background: #4caf5010; }
-  .source-btn:hover { filter: brightness(1.15); }
-  .source-btn { cursor: grab; user-select: none; position: relative; padding-left: 42px; }
-  .source-btn:active { cursor: grabbing; }
-  .source-btn.dragging { opacity: 0.18; }
-  .source-btn::before {
-    content: "⋮⋮";
-    position: absolute; left: 7px; top: 50%; transform: translateY(-50%);
-    width: 16px; color: var(--muted); text-align: center;
-    font-size: 12px; font-weight: 800; line-height: 1; opacity: .85;
-  }
-  .source-btn .src-num {
-    position: absolute; left: 25px; top: 50%; transform: translateY(-50%);
-    font-size: 9px; font-weight: 800; opacity: .55;
-  }
   .header-logo-choice-toggle button { height:38px;display:flex;align-items:center;justify-content:center;overflow:hidden; }
   .header-logo-choice-toggle img { display:block;max-width:100%;height:17px;object-fit:contain;pointer-events:none; }
   .header-logo-choice-toggle button[data-logo="collager"] img { width:105px; }
@@ -751,17 +666,6 @@
   #editor-date-options > .red-slash-toggle + .section-label { margin-top: 7px; }
   #editor-month-format { margin-top: 4px; }
 
-  /* Sub-seletor do modo Novos — não conflita com .qbtn */
-  .new-sub-btn {
-    padding: 5px 10px; border-radius: 6px;
-    border: 1px solid var(--border); background: var(--surface2);
-    color: var(--muted); font-family: inherit; font-size: 11px;
-    cursor: pointer; transition: all .15s;
-  }
-  #new-subtype-row .new-sub-btn:hover { border-color: var(--new); color: var(--new); }
-  #new-subtype-row .new-sub-btn.active { border-color: var(--new); color: var(--new); background: color-mix(in srgb, var(--new) 15%, transparent); }
-  #specific-subtype-row .new-sub-btn:hover { border-color: var(--specific); color: var(--specific); }
-  #specific-subtype-row .new-sub-btn.active { border-color: var(--specific); color: var(--specific); background: color-mix(in srgb, var(--specific) 15%, transparent); }
 
   .date-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .two-col   { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -2211,27 +2115,6 @@
     pointer-events: none;
   }
   .tile-config-cover.has-image img { display: block; }
-  .tile-config-summary #tile-text-fields {
-    min-width: 0;
-    gap: .5rem !important;
-  }
-  .tile-config-summary #tile-text-fields .field { gap: .2rem !important; }
-  .tile-config-summary #tile-text-fields .section-label { line-height: 1; }
-  .tile-config-summary #tile-text-fields .field,
-  .tile-config-summary #tile-text-fields input { min-width: 0; }
-  #text-edit-modal-box {
-    padding: 1rem !important;
-    gap: .625rem !important;
-  }
-  #tile-config-view { gap: .625rem !important; }
-  #tile-config-header { min-height: 2.5rem; }
-  #tile-config-title { font-size: .8125rem !important; line-height: 1.1; }
-  #edit-text-close {
-    width: 2.5rem !important;
-    height: 2.5rem !important;
-    flex: 0 0 2.5rem;
-    font-size: 1.35rem !important;
-  }
   #recent-scrobble-actions-row,
   #official-track-scrobble-home {
     display: grid;
@@ -2323,9 +2206,6 @@
   .type-toggle,
   .segmented-control,
   .toggle-group { min-width: 0; }
-  .type-toggle { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .type-btn { min-width: 0; }
-  .type-btn-label { min-width: 0; padding-left: .35rem; padding-right: .15rem; }
 
   .preview-area {
     display: grid !important;
@@ -2438,7 +2318,6 @@
   #history-list-modal,
   #fanart-picker-modal,
   #status-console-modal,
-  #text-edit-modal-box,
   .compact-dialog {
     width: 100% !important;
     max-width: 100% !important;
@@ -2534,33 +2413,6 @@
     #history-list-modal,
     #fanart-picker-modal { width: min(92vw, 57.5rem) !important; }
     #status-console-modal { width: min(92vw, 48.75rem) !important; height: min(42.5rem, 82dvh); }
-    #text-edit-modal-box { width: min(27rem, 92vw) !important; }
-    .tile-config-summary {
-      display: grid;
-      grid-template-columns: 8.75rem minmax(0, 1fr);
-      align-items: stretch;
-      gap: .875rem;
-    }
-    .tile-config-cover {
-      width: 8.75rem;
-      align-self: stretch;
-    }
-    .tile-config-cover-column {
-      width: 8.75rem;
-      align-self: start;
-    }
-    .tile-config-summary #tile-text-fields {
-      height: 8.75rem;
-      justify-content: space-between;
-      gap: .375rem !important;
-    }
-    .tile-config-summary #tile-text-fields .field { gap: .2rem !important; }
-    .tile-config-summary #tile-text-fields input {
-      height: 1.75rem;
-      min-height: 1.75rem;
-      padding-block: .25rem;
-    }
-    .tile-config-summary #tile-text-fields .section-label { line-height: 1; }
     .compact-dialog { width: min(24.375rem, 92vw) !important; }
     #history-list-grid,
     #fanart-picker-grid { grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); }
@@ -3673,6 +3525,8 @@
   }
 
 </style>
+<link rel="stylesheet" href="./extension/theme.css">
+<link rel="stylesheet" href="./interface.css">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true">
@@ -3886,7 +3740,7 @@
           <div class="desktop-account-slot" id="desktop-account-lastfm-slot">
             <div id="desktop-menu-username-box">
               <div class="lastfm-username-heading">
-                <span class="section-label">Usuário Last.fm</span>
+            <label class="section-label" for="desktop-menu-username">Usuário Last.fm</label>
                 <span class="lastfm-pro-badge" hidden title="Assinatura Pro confirmada pelo Last.fm">Last.fm Pro</span>
               </div>
               <input id="desktop-menu-username" type="text" placeholder="seu usuário..." autocomplete="off" spellcheck="false" list="username-history">
@@ -3975,7 +3829,7 @@
 
     <div id="lastfm-username-box">
       <div class="lastfm-username-heading">
-        <span class="section-label">Usuário Last.fm</span>
+        <label class="section-label" for="username">Usuário Last.fm</label>
         <span class="lastfm-pro-badge" hidden title="Assinatura Pro confirmada pelo Last.fm">Last.fm Pro</span>
       </div>
       <input id="username" type="text" placeholder="seu usuário..." autocomplete="off" spellcheck="false" list="username-history">
@@ -4026,68 +3880,84 @@
         <button class="reset-btn" onclick="resetType()">redefinir</button>
       </div>
       <div class="type-toggle">
-        <button class="type-btn" data-type="artists">
-          <span class="type-btn-label"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>ARTISTAS</span>
+        <div class="type-option">
+          <button class="type-btn" data-type="artists">
+            <span class="type-btn-label" id="type-label-artists">ARTISTAS</span>
+          </button>
           <div class="color-swatch" id="swatch-artists" style="background:#f5e042">
-            <input class="swatch-input" type="color" id="color-artists" value="#f5e042">
+            <input class="swatch-input" aria-labelledby="type-label-artists" type="color" id="color-artists" value="#f5e042">
           </div>
-        </button>
-        <button class="type-btn active" data-type="albums">
-          <span class="type-btn-label"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="2"/></svg>ÁLBUNS</span>
+        </div>
+        <div class="type-option">
+          <button class="type-btn active" data-type="albums">
+            <span class="type-btn-label" id="type-label-albums">ÁLBUNS</span>
+          </button>
           <div class="color-swatch" id="swatch-albums" style="background:#f54242">
-            <input class="swatch-input" type="color" id="color-albums" value="#f54242">
+            <input class="swatch-input" aria-labelledby="type-label-albums" type="color" id="color-albums" value="#f54242">
           </div>
-        </button>
-        <button class="type-btn" data-type="tracks">
-          <span class="type-btn-label"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>FAIXAS</span>
+        </div>
+        <div class="type-option">
+          <button class="type-btn" data-type="tracks">
+            <span class="type-btn-label" id="type-label-tracks">FAIXAS</span>
+          </button>
           <div class="color-swatch" id="swatch-tracks" style="background:#426cf5">
-            <input class="swatch-input" type="color" id="color-tracks" value="#426cf5">
+            <input class="swatch-input" aria-labelledby="type-label-tracks" type="color" id="color-tracks" value="#426cf5">
           </div>
-        </button>
-        <button class="type-btn" data-type="new_artists">
-          <span class="type-btn-label"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="M12 14v4"/><path d="M10 16h4"/></svg>NOVOS NO PERÍODO</span>
+        </div>
+        <div class="type-option type-option-wide">
+          <button class="type-btn" data-type="new_artists">
+            <span class="type-btn-label" id="type-label-new_artists">NOVOS NO PERÍODO</span>
+          </button>
           <div class="color-swatch" id="swatch-new_artists" style="background:#4caf50">
-            <input class="swatch-input" type="color" id="color-new_artists" value="#4caf50">
+            <input class="swatch-input" aria-labelledby="type-label-new_artists" type="color" id="color-new_artists" value="#4caf50">
           </div>
-        </button>
+        </div>
         <!-- Sub-seletor visível só no modo Novos -->
         <div id="new-subtype-row" style="display:none; gap:6px; margin-top:0;">
-          <button class="new-sub-btn active" id="new-sub-artists" style="flex:1;text-align:center;"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>ARTISTAS</button>
-          <button class="new-sub-btn" id="new-sub-albums" style="flex:1;text-align:center;"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="2"/></svg>ÁLBUNS</button>
-          <button class="new-sub-btn" id="new-sub-tracks" style="flex:1;text-align:center;"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>FAIXAS</button>
+          <button class="new-sub-btn active" id="new-sub-artists" style="flex:1;text-align:center;">ARTISTAS</button>
+          <button class="new-sub-btn" id="new-sub-albums" style="flex:1;text-align:center;">ÁLBUNS</button>
+          <button class="new-sub-btn" id="new-sub-tracks" style="flex:1;text-align:center;">FAIXAS</button>
         </div>
-        <button class="type-btn" data-type="specific_artists">
-          <span class="type-btn-label"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="22" x2="18" y1="12" y2="12"/><line x1="6" x2="2" y1="12" y2="12"/><line x1="12" x2="12" y1="6" y2="2"/><line x1="12" x2="12" y1="22" y2="18"/></svg>ARTISTAS ESPECÍFICOS</span>
+        <div class="type-option type-option-wide">
+          <button class="type-btn" data-type="specific_artists">
+            <span class="type-btn-label" id="type-label-specific_artists">ARTISTAS ESPECÍFICOS</span>
+          </button>
           <div class="color-swatch" id="swatch-specific_artists" style="background:#f4a261">
-            <input class="swatch-input" type="color" id="color-specific_artists" value="#f4a261">
+            <input class="swatch-input" aria-labelledby="type-label-specific_artists" type="color" id="color-specific_artists" value="#f4a261">
           </div>
-        </button>
+        </div>
         <div id="specific-subtype-row" style="display:none; gap:6px; margin-top:0;">
-          <button class="new-sub-btn active" id="specific-sub-albums" style="flex:1;text-align:center;"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="2"/></svg>ÁLBUNS</button>
-          <button class="new-sub-btn" id="specific-sub-tracks" style="flex:1;text-align:center;"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>FAIXAS</button>
+          <button class="new-sub-btn active" id="specific-sub-albums" style="flex:1;text-align:center;">ÁLBUNS</button>
+          <button class="new-sub-btn" id="specific-sub-tracks" style="flex:1;text-align:center;">FAIXAS</button>
         </div>
       </div>
       <div style="margin-top:10px;">
         <span class="section-label" style="display:block;margin-bottom:6px;">Tipo de collage - editor</span>
         <div class="type-special-row">
-          <button class="type-btn" data-type="recent" title="Os scrobbles mais recentes da conta">
-            <span class="type-btn-label"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>RECENTES</span>
+          <div class="type-option">
+            <button class="type-btn" data-type="recent" title="Os scrobbles mais recentes da conta">
+              <span class="type-btn-label" id="type-label-recent">RECENTES</span>
+            </button>
             <div class="color-swatch" id="swatch-recent" style="background:#99f0da">
-              <input class="swatch-input" type="color" id="color-recent" value="#99f0da">
+              <input class="swatch-input" aria-labelledby="type-label-recent" type="color" id="color-recent" value="#99f0da">
             </div>
-          </button>
-          <button class="type-btn" data-type="loved" title="As faixas curtidas da conta">
-            <span class="type-btn-label"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8Z"/></svg>CURTIDAS</span>
+          </div>
+          <div class="type-option">
+            <button class="type-btn" data-type="loved" title="As faixas curtidas da conta">
+              <span class="type-btn-label" id="type-label-loved">CURTIDAS</span>
+            </button>
             <div class="color-swatch" id="swatch-loved" style="background:#f89bad">
-              <input class="swatch-input" type="color" id="color-loved" value="#f89bad">
+              <input class="swatch-input" aria-labelledby="type-label-loved" type="color" id="color-loved" value="#f89bad">
             </div>
-          </button>
-          <button class="type-btn" data-type="obsessions" title="As obsessões mais recentes da conta">
-            <span class="type-btn-label"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 9.8 8.2 4 9l4.2 4-1 5.8L12 16l4.8 2.8-1-5.8L20 9l-5.8-.8Z"/></svg>OBSESSÕES</span>
+          </div>
+          <div class="type-option">
+            <button class="type-btn" data-type="obsessions" title="As obsessões mais recentes da conta">
+              <span class="type-btn-label" id="type-label-obsessions">OBSESSÕES</span>
+            </button>
             <div class="color-swatch" id="swatch-obsessions" style="background:#c281ee">
-              <input class="swatch-input" type="color" id="color-obsessions" value="#c281ee">
+              <input class="swatch-input" aria-labelledby="type-label-obsessions" type="color" id="color-obsessions" value="#c281ee">
             </div>
-          </button>
+          </div>
         </div>
       </div>
 
@@ -4138,7 +4008,7 @@
           <button class="source-btn" data-source="fanart" draggable="true"><span class="src-num"></span>Fanart.tv</button>
           <button class="source-btn" data-source="local_folder" draggable="true"><span class="src-num"></span>Pasta local</button>
         </div>
-        <div style="font-size:10px;color:#555;margin-top:6px;">Botões arrastáveis e ativáveis, para ordenar a sua prioridade e preferência de uso.</div>
+        <div class="source-hint">Botões arrastáveis e ativáveis, para ordenar a sua prioridade e preferência de uso.</div>
 
         <div id="inline-source-credentials" aria-label="Credenciais necessárias para fontes de imagem">
           <div class="inline-source-credential" data-inline-source-credential="spotify">
@@ -4480,7 +4350,7 @@
               </div>
             </div>
 
-            <div id="header-image-row" style="padding:10px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;display:flex;flex-direction:column;gap:8px;">
+            <div id="header-image-row" style="display:flex;flex-direction:column;gap:8px;">
               <span class="section-label" style="margin:0;display:block;color:var(--text);">Imagem do cabeçalho</span>
               <input type="file" id="header-image-input" accept="image/*" style="display:none;">
               <div class="header-image-action-grid">
@@ -5959,9 +5829,9 @@
 </div>
 
 <div id="settings-export-overlay" role="dialog" aria-modal="true" aria-labelledby="settings-export-title" style="display:none;position:fixed;inset:0;background:#000000a8;z-index:1200;align-items:center;justify-content:center;padding:20px;">
-  <div style="width:min(430px,100%);background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:20px;display:flex;flex-direction:column;gap:14px;box-shadow:0 20px 60px #000a;">
+  <div class="compact-dialog">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
-      <strong id="settings-export-title" style="font-size:14px;color:var(--text);">EXPORTAR CONFIGURAÇÕES</strong>
+      <strong id="settings-export-title" class="compact-dialog-title">EXPORTAR CONFIGURAÇÕES</strong>
       <button type="button" id="settings-export-close" aria-label="Fechar" title="Fechar" style="border:0;background:transparent;color:var(--muted);font-size:20px;line-height:1;cursor:pointer;padding:2px 4px;">×</button>
     </div>
     <div class="toggle-row">
@@ -5983,8 +5853,8 @@
       Este arquivo exportado pode conter chaves de API e outras informações sensíveis. Quem tiver acesso poderá utilizar suas credenciais, consumir suas cotas e acessar serviços associados à sua conta. <strong>NÃO COMPARTILHE ESSE ARQUIVO COM NINGUÉM.</strong>
     </div>
     <div style="display:flex;gap:8px;justify-content:flex-end;">
-      <button type="button" id="settings-export-cancel" style="padding:8px 12px;border:1px solid var(--border);border-radius:7px;background:var(--surface2);color:var(--muted);font-family:inherit;font-weight:700;cursor:pointer;">CANCELAR</button>
-      <button type="button" id="settings-export-confirm" style="padding:8px 12px;border:1px solid #d51007;border-radius:7px;background:#d51007;color:#fff;font-family:inherit;font-weight:700;cursor:pointer;">EXPORTAR</button>
+      <button type="button" id="settings-export-cancel" class="dialog-secondary">CANCELAR</button>
+      <button type="button" id="settings-export-confirm" class="dialog-primary">EXPORTAR</button>
     </div>
   </div>
 </div>
@@ -6082,130 +5952,131 @@
 
 <!-- Modal de edição de texto (título / artista) -->
 <div id="text-edit-overlay" style="display:none;position:fixed;inset:0;background:#000000a0;z-index:1000;align-items:center;justify-content:center;">
-  <div id="text-edit-modal-box" style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;width:320px;max-width:90vw;max-height:88vh;overflow-y:auto;display:flex;flex-direction:column;gap:10px;transition:width .15s;">
+  <div id="text-edit-modal-box" role="dialog" aria-modal="true" aria-labelledby="tile-config-title">
 
-  <div id="tile-config-view" style="display:flex;flex-direction:column;gap:10px;">
-    <div id="tile-config-header" style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
-      <div id="tile-config-title" style="font-size:13px;font-weight:700;color:var(--text);">CONFIGURAÇÕES DO QUADRO</div>
-      <button type="button" id="edit-text-close" aria-label="Fechar configurações do quadro" title="Fechar" style="width:40px;height:40px;display:grid;place-items:center;padding:0;border:1px solid var(--border);border-radius:6px;background:var(--surface2,#1a1a1a);color:var(--muted);font:700 21px/1 Inter,Arial,sans-serif;cursor:pointer;">×</button>
+  <div id="tile-config-view">
+    <div id="tile-config-header">
+      <div id="tile-config-title">CONFIGURAÇÕES DO QUADRO</div>
+      <button type="button" id="edit-text-close" aria-label="Fechar configurações do quadro" title="Fechar">×</button>
     </div>
 
     <div class="tile-config-summary">
       <div class="tile-config-cover-column">
         <label id="tile-config-cover" class="tile-config-cover" aria-label="Escolher imagem para o quadro" title="Clique para escolher uma imagem">
           <span id="tile-config-cover-media" class="tile-config-cover-media" aria-hidden="true"></span>
-          <input type="file" id="modal-image-input" accept="image/*" style="display:none;">
+          <input type="file" id="modal-image-input" accept="image/*">
         </label>
-        <button type="button" id="modal-paste-btn" style="width:100%;padding:7px 9px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--border);border-radius:7px;background:var(--surface2,#1a1a1a);color:var(--muted);font-family:inherit;font-size:12px;cursor:pointer;" title="Colar imagem (Ctrl+V)"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>Colar</button>
+        <button type="button" id="modal-paste-btn" title="Colar imagem (Ctrl+V)"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>Colar</button>
       </div>
 
-      <div id="tile-text-fields" style="display:flex;flex-direction:column;gap:14px;">
-        <div class="field" style="display:flex;flex-direction:column;gap:6px;" id="edit-text-main-wrap">
-          <span class="section-label" id="edit-text-main-label" style="margin-bottom:0;">Faixa</span>
+      <div id="tile-text-fields">
+        <div class="field" id="edit-text-main-wrap">
+          <label class="section-label" id="edit-text-main-label" for="edit-text-main">Faixa</label>
           <input type="text" id="edit-text-main" placeholder="nome da música">
         </div>
 
-        <div class="field" style="display:none;flex-direction:column;gap:6px;" id="edit-text-album-wrap">
-          <span class="section-label" style="margin-bottom:0;">Álbum</span>
+        <div class="field" style="display:none;" id="edit-text-album-wrap">
+          <label class="section-label" for="edit-text-album">Álbum</label>
           <input type="text" id="edit-text-album" placeholder="nome do álbum...">
         </div>
 
-        <div class="field" style="display:flex;flex-direction:column;gap:6px;" id="edit-text-sub-wrap">
-          <span class="section-label" style="margin-bottom:0;">Artista</span>
+        <div class="field" id="edit-text-sub-wrap">
+          <label class="section-label" for="edit-text-sub">Artista</label>
           <input type="text" id="edit-text-sub" placeholder="nome do artista...">
         </div>
       </div>
     </div>
 
-    <div id="tile-image-section" style="display:flex;flex-direction:column;gap:6px;">
-      <div id="mobile-paste-target" contenteditable="true" role="textbox" aria-label="Cole a imagem copiada aqui" data-placeholder="Abra a área de transferência do teclado e toque na imagem copiada." hidden style="min-height:42px;padding:10px;border:1px dashed #555;border-radius:8px;background:#151515;color:var(--muted);font-size:11px;line-height:1.35;outline:none;"></div>
-      <div id="paste-hint" style="font-size:10px;color:var(--muted);line-height:1.4;">A capa escolhida fica salva neste navegador para este artista, álbum ou faixa.</div>
-      <button type="button" id="fanart-picker-btn" style="display:none;width:100%;padding:9px 10px;border:1px solid #ef444466;border-radius:8px;background:#ef444410;color:#ff8b8b;font-family:inherit;font-size:11px;font-weight:800;cursor:pointer;">LISTAGEM DA FANART.TV</button>
+    <div id="tile-image-section">
+      <div id="mobile-paste-target" contenteditable="true" role="textbox" aria-label="Cole a imagem copiada aqui" data-placeholder="Abra a área de transferência do teclado e toque na imagem copiada." hidden></div>
+      <div id="paste-hint">A capa escolhida fica salva neste navegador para este artista, álbum ou faixa.</div>
+      <button type="button" id="fanart-picker-btn" style="display:none;">LISTAGEM DA FANART.TV</button>
     </div>
 
-    <div id="tile-merge-actions" style="display:flex;flex-direction:column;gap:6px;">
-      <span class="section-label" style="margin-bottom:0;">Mesclar quadro</span>
-      <div style="display:flex;gap:8px;">
-        <button type="button" id="merge-collage-btn" style="flex:1;padding:8px 8px;display:inline-flex;align-items:center;justify-content:center;gap:5px;border-radius:8px;border:1.5px solid #22c55e55;background:transparent;color:#22c55e;font-family:inherit;font-size:11.5px;font-weight:700;cursor:pointer;line-height:1.3;"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>Mesclar com algo da collage</button>
-        <button type="button" id="merge-search-btn" style="flex:1;padding:8px 8px;display:inline-flex;align-items:center;justify-content:center;gap:5px;border-radius:8px;border:1.5px solid #22c55e55;background:transparent;color:#22c55e;font-family:inherit;font-size:11.5px;font-weight:700;cursor:pointer;line-height:1.3;"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Mesclar pesquisando</button>
+    <div id="tile-merge-actions">
+      <span class="section-label">Mesclar quadro</span>
+      <div class="action-pair">
+        <button type="button" id="merge-collage-btn"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>Mesclar com algo da collage</button>
+        <button type="button" id="merge-search-btn"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Mesclar pesquisando</button>
       </div>
-      <div id="merge-search-hotkey-hint" class="icon-text" style="font-size:10px;color:var(--muted);line-height:1.4;align-items:flex-start;"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M15.09 14c.18-.69.66-1.24 1.16-1.75A6 6 0 1 0 7.75 12.25c.48.48.97 1.05 1.16 1.75"/></svg><span>Você pode arrastar um quadro sobre outro para mesclar. Com o mouse sobre o quadro: pressione <strong>F</strong> para mesclar pesquisando.</span></div>
+      <div id="merge-search-hotkey-hint" class="icon-text"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M15.09 14c.18-.69.66-1.24 1.16-1.75A6 6 0 1 0 7.75 12.25c.48.48.97 1.05 1.16 1.75"/></svg><span>Você pode arrastar um quadro sobre outro para mesclar. Com o mouse sobre o quadro: pressione <strong>F</strong> para mesclar pesquisando.</span></div>
     </div>
-    <div id="recent-metadata-actions" style="display:none;flex-direction:column;gap:10px;padding:11px;border:1px solid #22c55e44;border-radius:8px;background:#22c55e09;">
-      <div style="display:flex;align-items:center;gap:8px;">
-        <button type="button" id="recent-track-love" style="flex:1;padding:10px;border:1px solid #f89bad88;border-radius:8px;background:#f89bad16;color:#ffc1ce;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;">CURTIR FAIXA</button>
-        <button type="button" id="recent-track-obsession" class="extension-dependent-action" style="flex:1;padding:10px;border:1px solid #c281ee88;border-radius:8px;background:#c281ee18;color:#deb8fa;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;">TORNAR OBSESSÃO</button>
+    <div id="recent-metadata-actions" class="track-actions" style="display:none;">
+      <div class="action-pair">
+        <button type="button" id="recent-track-love">CURTIR FAIXA</button>
+        <button type="button" id="recent-track-obsession" class="extension-dependent-action">TORNAR OBSESSÃO</button>
       </div>
-      <span class="section-label" style="margin-bottom:0;">Edição automática de metadata</span>
-      <label class="recent-extension-metadata-option" style="display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--text);font-size:11px;line-height:1.35;cursor:pointer;">
+      <span class="section-label">Edição automática de metadata</span>
+      <label class="recent-extension-metadata-option">
         <span>Aplicar correção de metadata sobre esse scrobble</span>
-        <input type="checkbox" id="recent-metadata-future" checked style="width:16px;height:16px;accent-color:#22c55e;">
+        <input type="checkbox" id="recent-metadata-future" checked>
       </label>
-      <label class="recent-extension-metadata-option" style="display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--text);font-size:11px;line-height:1.35;cursor:pointer;">
+      <label class="recent-extension-metadata-option">
         <span>Apagar scrobble com metadata antigo</span>
-        <input type="checkbox" id="recent-metadata-replace" checked style="width:16px;height:16px;accent-color:#22c55e;">
+        <input type="checkbox" id="recent-metadata-replace" checked>
       </label>
-      <label class="recent-extension-metadata-option" style="display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--text);font-size:11px;line-height:1.35;cursor:pointer;">
+      <label class="recent-extension-metadata-option">
         <span>Apagar scrobbles contendo mesmo metadata</span>
-        <input type="checkbox" id="recent-metadata-delete-future" style="width:16px;height:16px;flex:0 0 16px;accent-color:#ef4444;">
+        <input type="checkbox" id="recent-metadata-delete-future">
       </label>
-      <button type="button" id="recent-metadata-save" class="extension-dependent-action" style="width:100%;padding:10px;border:1px solid #22c55e88;border-radius:8px;background:#123d24;color:#8af0ad;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;">SALVAR METADATA</button>
+      <button type="button" id="recent-metadata-save" class="extension-dependent-action">SALVAR METADATA</button>
       <div id="recent-scrobble-actions-row">
-        <button type="button" id="edit-scrobble-delete" class="extension-dependent-action" style="width:100%;padding:10px 7px;border:1px solid #ef444488;border-radius:8px;background:#3f1518;color:#ff9b9b;font-family:inherit;font-size:10.5px;font-weight:800;cursor:pointer;line-height:1.2;">EXCLUIR SCROBBLE</button>
+        <button type="button" id="edit-scrobble-delete" class="extension-dependent-action">EXCLUIR SCROBBLE</button>
       </div>
-      <div id="recent-metadata-status" aria-live="polite" style="display:none;color:var(--muted);font-size:10.5px;line-height:1.4;"></div>
+      <div id="recent-metadata-status" aria-live="polite" style="display:none;"></div>
     </div>
-    <div id="loved-metadata-actions" style="display:none;flex-direction:column;gap:9px;padding:11px;border:1px solid #f89bad66;border-radius:8px;background:#f89bad0d;">
-      <div style="display:flex;align-items:center;gap:8px;">
-        <button type="button" id="loved-metadata-save" style="flex:1;padding:10px;border:1px solid #22c55e88;border-radius:8px;background:#123d24;color:#8af0ad;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;">SALVAR METADATA</button>
-        <button type="button" id="loved-track-obsession" class="extension-dependent-action" style="flex:1;padding:10px;border:1px solid #c281ee88;border-radius:8px;background:#c281ee18;color:#deb8fa;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;">TORNAR OBSESSÃO</button>
+    <div id="loved-metadata-actions" class="track-actions" style="display:none;">
+      <div class="action-pair">
+        <button type="button" id="loved-metadata-save">SALVAR METADATA</button>
+        <button type="button" id="loved-track-obsession" class="extension-dependent-action">TORNAR OBSESSÃO</button>
       </div>
-      <button type="button" id="loved-track-remove" style="width:100%;padding:10px;border:1px solid #ef444488;border-radius:8px;background:#3f1518;color:#ff9b9b;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;">REMOVER DAS CURTIDAS</button>
-      <div id="loved-metadata-status" aria-live="polite" style="display:none;color:var(--muted);font-size:10.5px;line-height:1.4;"></div>
+      <button type="button" id="loved-track-remove">REMOVER DAS CURTIDAS</button>
+      <div id="loved-metadata-status" aria-live="polite" style="display:none;"></div>
     </div>
-    <div id="obsession-actions" style="display:none;flex-direction:column;gap:8px;padding:11px;border:1px solid #c281ee55;border-radius:8px;background:#c281ee0d;">
-      <button type="button" id="edit-obsession-delete" class="extension-dependent-action" style="width:100%;padding:10px;border:1px solid #ef444488;border-radius:8px;background:#3f1518;color:#ff9b9b;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;">EXCLUIR OBSESSÃO</button>
-      <div id="obsession-action-status" aria-live="polite" style="display:none;color:var(--muted);font-size:10.5px;line-height:1.4;"></div>
+    <div id="obsession-actions" class="track-actions" style="display:none;">
+      <button type="button" id="edit-obsession-delete" class="extension-dependent-action">EXCLUIR OBSESSÃO</button>
+      <div id="obsession-action-status" aria-live="polite" style="display:none;"></div>
     </div>
-    <div id="track-obsession-actions" style="display:none;flex-direction:column;gap:8px;padding:11px;border:1px solid #c281ee55;border-radius:8px;background:#c281ee0d;">
-      <div style="display:flex;align-items:center;gap:8px;">
-        <button type="button" id="edit-track-love" style="flex:1;padding:10px;border:1px solid #f89bad88;border-radius:8px;background:#f89bad16;color:#ffc1ce;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;">CURTIR FAIXA</button>
-        <button type="button" id="edit-track-obsession" class="extension-dependent-action" style="flex:1;padding:10px;border:1px solid #c281ee88;border-radius:8px;background:#c281ee18;color:#deb8fa;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;">TORNAR OBSESSÃO</button>
+    <div id="track-obsession-actions" class="track-actions" style="display:none;">
+      <div class="action-pair">
+        <button type="button" id="edit-track-love">CURTIR FAIXA</button>
+        <button type="button" id="edit-track-obsession" class="extension-dependent-action">TORNAR OBSESSÃO</button>
       </div>
-      <div id="track-obsession-status" aria-live="polite" style="display:none;color:var(--muted);font-size:10.5px;line-height:1.4;"></div>
+      <div id="track-obsession-status" aria-live="polite" style="display:none;"></div>
     </div>
-    <div id="lastfm-official-track-actions" style="display:none;flex-direction:column;gap:8px;padding:11px;border:1px solid #d5100755;border-radius:8px;background:#d510070b;">
+    <div id="lastfm-official-track-actions" class="track-actions" style="display:none;">
       <div id="official-track-scrobble-home">
-        <button type="button" id="edit-track-scrobble" style="width:100%;min-width:0;padding:10px 7px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #f59e0b88;border-radius:8px;background:#f59e0b18;color:#ffb86b;font-family:inherit;font-size:10.5px;font-weight:800;cursor:pointer;line-height:1.2;">
+        <button type="button" id="edit-track-scrobble">
           <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 12 3 3 5-6"/><circle cx="12" cy="12" r="9"/></svg><span>SCROBBLAR NOVAMENTE</span>
         </button>
       </div>
-      <div id="lastfm-official-track-status" aria-live="polite" style="display:none;color:var(--muted);font-size:10.5px;line-height:1.4;"></div>
+      <div id="lastfm-official-track-status" aria-live="polite" style="display:none;"></div>
     </div>
-    <div id="temporal-profile-access" style="display:none;flex-direction:column;gap:7px;padding:11px;border:1px solid #d5100744;border-radius:8px;background:#d5100708;">
-      <button type="button" id="recent-lastfm-authorize" style="display:none;width:100%;padding:9px;border:1px solid #d5100788;border-radius:8px;background:#d5100718;color:#ff8a84;font-family:inherit;font-size:11px;font-weight:800;cursor:pointer;">AUTORIZAR LAST.FM</button>
-      <a id="recent-extension-download" href="https://github.com/katiaukg/collagerfm/tree/main/extension" target="_blank" rel="noopener" style="display:none;width:100%;box-sizing:border-box;padding:9px;border:1px solid #ffb86b88;border-radius:8px;background:#ffb86b12;color:#ffb86b;font-family:inherit;font-size:11px;font-weight:800;text-align:center;text-decoration:none;">BAIXAR EXTENSÃO</a>
-      <div id="recent-extension-status" aria-live="polite" style="color:#ffb86b;font-size:10.5px;line-height:1.4;">Verificando extensão...</div>
+    <div id="temporal-profile-access" class="track-actions" style="display:none;">
+      <button type="button" id="recent-lastfm-authorize" style="display:none;">AUTORIZAR LAST.FM</button>
+      <a id="recent-extension-download" href="https://github.com/katiaukg/collagerfm/tree/main/extension" target="_blank" rel="noopener" style="display:none;">BAIXAR EXTENSÃO</a>
+      <div id="recent-extension-status" aria-live="polite">Verificando extensão...</div>
     </div>
-    <div id="tile-restore-actions" style="display:flex;flex-direction:column;gap:8px;">
-      <hr style="width:100%;border:none;border-top:1px solid #2e2e2e;margin:4px 0;">
-      <button type="button" id="edit-obsession-lastfm-link" style="display:none;width:100%;padding:9px 10px;align-items:center;justify-content:center;gap:7px;border:1px solid #ffffff24;border-radius:8px;background:#ffffff08;color:var(--text);font-family:inherit;font-size:11px;font-weight:800;cursor:pointer;">
+    <div id="tile-restore-actions">
+        <button type="button" id="edit-obsession-lastfm-link" style="display:none;">
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
         ABRIR NO LAST.FM ESSA OBSESSÃO
       </button>
-      <div style="display:flex;gap:8px;">
-        <button type="button" id="edit-text-reset" style="flex:1;padding:10px;border-radius:9px;border:1.5px solid var(--border);background:transparent;color:var(--text);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;">Restaurar Texto</button>
-        <button type="button" id="edit-image-reset" style="flex:1;padding:10px;border-radius:9px;border:1.5px solid var(--border);background:transparent;color:var(--text);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;">Restaurar Imagem</button>
+      <div class="action-pair">
+        <button type="button" id="edit-text-reset">Restaurar Texto</button>
+        <button type="button" id="edit-image-reset">Restaurar Imagem</button>
       </div>
-      <div id="restore-hint" class="icon-text" style="font-size:10px;color:var(--muted);line-height:1.4;align-items:flex-start;"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M15.09 14c.18-.69.66-1.24 1.16-1.75A6 6 0 1 0 7.75 12.25c.48.48.97 1.05 1.16 1.75"/></svg><span>Com o mouse sobre o quadro: <strong>pressione T</strong> para restaurar o texto e <strong>R</strong> para restaurar a imagem.</span></div>
-      <button type="button" id="edit-lastfm-link" style="width:100%;padding:9px 10px;display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid #ffffff24;border-radius:8px;background:#ffffff08;color:var(--text);font-family:inherit;font-size:11px;font-weight:800;cursor:pointer;">
+      <div id="restore-hint" class="icon-text"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M15.09 14c.18-.69.66-1.24 1.16-1.75A6 6 0 1 0 7.75 12.25c.48.48.97 1.05 1.16 1.75"/></svg><span>Com o mouse sobre o quadro: <strong>pressione T</strong> para restaurar o texto e <strong>R</strong> para restaurar a imagem.</span></div>
+      <button type="button" id="edit-lastfm-link">
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
         ABRIR NO LAST.FM NESTE PERÍODO
       </button>
     </div>
-    <button type="button" id="edit-text-save" class="gen-btn" style="width:100%;">SALVAR</button>
-    <button type="button" id="edit-tile-delete" style="width:100%;padding:10px;border-radius:9px;border:1.5px solid #7f1d1d;background:transparent;color:#ef4444;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;">EXCLUIR</button>
-    <button type="button" id="edit-text-cancel" style="background:none;border:none;color:var(--muted);font-size:12px;cursor:pointer;font-family:inherit;">CANCELAR</button>
+    <div class="tile-footer">
+      <button type="button" id="edit-tile-delete">EXCLUIR</button>
+      <button type="button" id="edit-text-cancel">CANCELAR</button>
+      <button type="button" id="edit-text-save" class="gen-btn">SALVAR</button>
+    </div>
   </div>
 
   <!-- ── "Página" de mesclagem por busca ──────────────────────────────
@@ -6242,24 +6113,24 @@
 
 <!-- Texto exibido junto da obsessão no perfil do Last.fm. -->
 <div id="obsession-note-overlay" class="compact-dialog-overlay" style="display:none;position:fixed;inset:0;background:#000000b8;z-index:1200;align-items:center;justify-content:center;">
-  <div id="obsession-note-dialog" class="compact-dialog" role="dialog" aria-modal="true" aria-labelledby="obsession-note-title" style="background:var(--surface);border:1px solid #c281ee66;border-radius:10px;padding:16px;width:360px;max-width:90vw;display:flex;flex-direction:column;gap:10px;box-shadow:0 18px 50px #000b;">
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
-      <div id="obsession-note-title" style="font-size:13px;font-weight:800;color:var(--text);">TORNAR OBSESSÃO</div>
-      <button type="button" id="obsession-note-close" aria-label="Fechar texto da obsessão" title="Fechar" style="width:36px;height:36px;display:grid;place-items:center;padding:0;border:1px solid var(--border);border-radius:6px;background:var(--surface2,#1a1a1a);color:var(--muted);font:700 20px/1 Inter,Arial,sans-serif;cursor:pointer;">×</button>
+  <div id="obsession-note-dialog" class="compact-dialog" role="dialog" aria-modal="true" aria-labelledby="obsession-note-title">
+    <div class="note-header">
+      <div id="obsession-note-title">TORNAR OBSESSÃO</div>
+      <button type="button" id="obsession-note-close" aria-label="Fechar texto da obsessão" title="Fechar">×</button>
     </div>
-    <div id="obsession-note-track" style="min-width:0;color:var(--muted);font-size:11px;font-weight:700;line-height:1.4;overflow-wrap:anywhere;"></div>
-    <label for="obsession-note-input" class="section-label" style="margin-bottom:-4px;">TEXTO DA OBSESSÃO</label>
+    <div id="obsession-note-track"></div>
+    <label for="obsession-note-input" class="section-label">TEXTO DA OBSESSÃO</label>
     <textarea id="obsession-note-input" maxlength="1000" placeholder="O que você achou desta música?"></textarea>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-      <button type="button" id="obsession-note-cancel" style="padding:10px;border:1px solid var(--border);border-radius:8px;background:transparent;color:var(--muted);font-family:inherit;font-size:11px;font-weight:800;cursor:pointer;">CANCELAR</button>
-      <button type="button" id="obsession-note-confirm" style="padding:10px;border:1px solid #c281ee88;border-radius:8px;background:#c281ee18;color:#deb8fa;font-family:inherit;font-size:11px;font-weight:800;cursor:pointer;">CONFIRMAR OBSESSÃO</button>
+    <div class="action-pair">
+      <button type="button" id="obsession-note-cancel">CANCELAR</button>
+      <button type="button" id="obsession-note-confirm">CONFIRMAR OBSESSÃO</button>
     </div>
   </div>
 </div>
 
 <!-- Modal de confirmação de mesclagem via arraste (drag & drop entre tiles) -->
 <div id="merge-confirm-overlay" style="display:none;position:fixed;inset:0;background:#000000a0;z-index:1100;align-items:center;justify-content:center;">
-  <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:24px;width:340px;max-width:90vw;display:flex;flex-direction:column;gap:16px;">
+  <div class="compact-dialog" role="dialog" aria-modal="true" aria-labelledby="merge-confirm-question">
     <div style="font-size:14px;font-weight:700;color:var(--text);line-height:1.4;" id="merge-confirm-question">Você quer mesclar?</div>
 
     <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);cursor:pointer;">
@@ -6268,7 +6139,7 @@
     </label>
 
     <div style="display:flex;gap:8px;">
-      <button type="button" id="merge-confirm-no" style="flex:1;padding:10px;border-radius:9px;border:1.5px solid var(--border);background:transparent;color:var(--text);font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer;">Não</button>
+      <button type="button" id="merge-confirm-no" class="secondary-action-btn">Não</button>
       <button type="button" id="merge-confirm-yes" class="gen-btn" style="flex:1;">Sim</button>
     </div>
   </div>
@@ -6276,7 +6147,7 @@
 
 <!-- Modal de confirmação de exclusão via arraste (soltar o tile fora da collage) -->
 <div id="delete-confirm-overlay" style="display:none;position:fixed;inset:0;background:#000000a0;z-index:1100;align-items:center;justify-content:center;">
-  <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:24px;width:340px;max-width:90vw;display:flex;flex-direction:column;gap:16px;">
+  <div class="compact-dialog" role="dialog" aria-modal="true" aria-labelledby="delete-confirm-question">
     <div style="font-size:14px;font-weight:700;color:var(--text);line-height:1.4;" id="delete-confirm-question">Você quer excluir?</div>
 
     <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);cursor:pointer;">
@@ -6285,8 +6156,8 @@
     </label>
 
     <div style="display:flex;gap:8px;">
-      <button type="button" id="delete-confirm-no" style="flex:1;padding:10px;border-radius:9px;border:1.5px solid var(--border);background:transparent;color:var(--text);font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer;">Não</button>
-      <button type="button" id="delete-confirm-yes" style="flex:1;padding:10px;border-radius:9px;border:none;background:#ef4444;color:#fff;font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer;">Sim, excluir</button>
+      <button type="button" id="delete-confirm-no" class="secondary-action-btn">Não</button>
+      <button type="button" id="delete-confirm-yes" class="gen-btn">Sim, excluir</button>
     </div>
   </div>
 </div>
@@ -11457,7 +11328,6 @@ document.getElementById('extend-pos-seg').addEventListener('click', e => {
 // ─────────────────────────────────────────────────────────────
 document.querySelectorAll('.type-btn').forEach(btn => {
   btn.addEventListener('click', e => {
-    if (e.target.closest('.color-swatch') || e.target.classList.contains('swatch-input')) return;
     const previousEffectiveType = getEffectiveType();
     document.querySelectorAll('.type-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
@@ -18170,8 +18040,19 @@ function syncHeaderBoxToolbar() {
   const preferredTop = headerPosition === 'bottom'
     ? headerTop - toolbar.offsetHeight - gap
     : headerBottom + gap;
-  toolbar.style.left = `${Math.max(8, Math.min(canvasRect.left + rect.x, viewportWidth - toolbar.offsetWidth - 8))}px`;
-  toolbar.style.top = `${Math.max(8, Math.min(preferredTop, viewportHeight - toolbar.offsetHeight - 8))}px`;
+  const left = Math.max(8, Math.min(canvasRect.left + rect.x, viewportWidth - toolbar.offsetWidth - 8));
+  const maxTop = viewportHeight - toolbar.offsetHeight - 8;
+  let top = Math.max(8, Math.min(preferredTop, maxTop));
+  // Keep the size controls clear of the movable panel, including after a resize.
+  const panel = document.querySelector('#interactive-header-control-panel.visible')?.getBoundingClientRect();
+  if (panel && left < panel.right && left + toolbar.offsetWidth > panel.left
+      && top < panel.bottom && top + toolbar.offsetHeight > panel.top) {
+    const above = panel.top - toolbar.offsetHeight - gap;
+    const below = panel.bottom + gap;
+    top = (headerPosition === 'bottom' && above >= 8) || below > maxTop ? above : below;
+  }
+  toolbar.style.left = `${left}px`;
+  toolbar.style.top = `${Math.max(8, top)}px`;
 }
 
 let headerBoxToolbarPositionFrame = 0;
@@ -18265,6 +18146,7 @@ document.getElementById('header-box-size').addEventListener('keydown', event => 
 });
 for (const action of ['rotate', 'lock']) {
   document.getElementById(`header-box-${action}`).addEventListener('click', () => {
+    syncHeaderBoxToolbar();
     const item = Array.from(document.querySelectorAll('.interactive-header-item')).find(el => el.dataset.key === interactiveHeaderSelectedKey);
     item?.querySelector(`[data-header-action="${action}"]`)?.click();
   });
@@ -25549,7 +25431,7 @@ const htmlSrc = unwrapUrl(toAbsoluteUrl(htmlSrcRaw, referrer));
   // escondendo só uma parte dele, como um botão de um grupo).
   const SEARCH_ROW_SELECTOR = [
     '.toggle-row', '.slider-row', '.indent-panel', '.period-panel',
-    '.type-btn', '.source-toggle-group', '.wiki-lang-group', '.red-slash-toggle',
+    '.type-option', '.source-toggle-group', '.wiki-lang-group', '.red-slash-toggle',
     '.source-key-box', '.apikey-field-wrap', '.subsection-title', '.tile-line-chip',
   ].join(', ');
 
@@ -25744,7 +25626,7 @@ const htmlSrc = unwrapUrl(toAbsoluteUrl(htmlSrcRaw, referrer));
       if (row.classList.contains('indent-panel') || row.classList.contains('period-panel')) {
         let sib = row.previousElementSibling;
         while (sib) {
-          if (sib.classList.contains('toggle-row') || sib.classList.contains('type-btn')) {
+          if (sib.classList.contains('toggle-row') || sib.classList.contains('type-option')) {
             extra.push(sib);
             break;
           }

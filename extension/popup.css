@@ -1,16 +1,28 @@
-:root { color-scheme: dark; font: 13px/1.35 Inter, system-ui, sans-serif; color: #eee; background: #151515; }
 * { box-sizing: border-box; }
-body { width: 20rem; margin: 0; background: #151515; }
-header { display: flex; align-items: center; min-height: 4rem; padding: .9rem 1rem; border-bottom: 1px solid #ffffff17; }
-header img { display: block; width: 8.75rem; max-width: 100%; height: auto; }
-nav { padding: .45rem .6rem; }
-nav button { width: 100%; min-height: 2.65rem; display: grid; grid-template-columns: 1.5rem minmax(0, 1fr) auto; align-items: center; gap: .55rem; padding: .45rem .55rem; border: 0; background: transparent; color: #ccc; text-align: left; cursor: pointer; }
-nav button:hover, nav button:focus-visible { background: #ffffff09; color: #fff; outline: 0; }
-nav svg { width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-nav small { color: #666; font-size: .6rem; }
-hr { margin: .35rem .55rem; border: 0; border-top: 1px solid #ffffff17; }
-.placement { padding: .7rem 1rem 1rem; border-top: 1px solid #ffffff17; }
-.placement > span { display: block; margin-bottom: .55rem; color: #777; font-size: calc(.64rem + 1px); font-weight: 800; text-transform: uppercase; }
-.placement div { display: grid; grid-template-columns: repeat(4, 1fr); }
-.placement button { min-height: 2.25rem; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #777; font-size: 1.1rem; cursor: pointer; }
-.placement button.active { border-color: #ef4444; color: #fff; background: #ef44440d; }
+body { width: 300px; margin: 0; background: var(--surface); font: 400 13px/1.4 var(--ui-font); }
+header { padding: 18px 18px 10px; }
+header img { display: block; width: 134px; height: auto; }
+nav { padding: 4px 8px; }
+button { font: inherit; cursor: pointer; border: 0; border-radius: var(--radius); background: none; }
+nav button {
+  width: 100%;
+  min-height: 39px;
+  display: grid;
+  grid-template-columns: 17px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  padding: 7px 10px;
+  color: var(--text);
+  text-align: left;
+}
+nav svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+nav svg, nav small { color: var(--muted); }
+nav small { font-size: 12px; }
+nav button[data-link="collager"] svg { color: var(--accent); }
+hr { margin: 5px 10px; border: 0; border-top: 1px solid var(--border); }
+.placement { padding: 10px 18px 16px; }
+.placement > span { display: block; margin-bottom: 8px; color: var(--muted); font-size: 12px; }
+.placement div { display: grid; grid-template-columns: repeat(4, 1fr); padding: 3px; background: var(--bg); border-radius: var(--radius); }
+.placement button { min-height: 34px; color: var(--muted); font-size: 18px; }
+button:hover { background: var(--hover); color: white; }
+.placement button.active { color: white; background: var(--selected); box-shadow: inset 0 -2px var(--accent); }

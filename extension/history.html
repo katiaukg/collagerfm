@@ -5,18 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title data-i18n="Histórico da extensão - collager.fm">Histórico da extensão - collager.fm</title>
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="history.css">
 </head>
 <body>
   <header class="app-header">
     <div class="brand">
-      <span class="brand-icon"><img src="icons/icon.svg" alt=""></span>
-      <div><span data-i18n="Extensão collager.fm">Extensão collager.fm</span><h1 data-i18n="Atividade e regras automáticas">Atividade e regras automáticas</h1></div>
+      <img class="wordmark" src="icons/collagerfm.svg" alt="collager.fm">
+      <h1 data-i18n="Atividade e regras automáticas">Atividade e regras automáticas</h1>
       <div class="header-actions">
-        <button class="icon-button clear-history" type="button" data-i18n-title="Excluir histórico" aria-label="Excluir histórico" title="Excluir histórico">
+        <button class="icon-button clear-history" type="button" data-i18n-title="Excluir histórico" aria-label="Excluir histórico" title="Excluir histórico" aria-controls="clear-options" aria-expanded="false">
           <svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 10v6M14 10v6"/></svg>
         </button>
-        <div class="clear-menu" hidden>
+        <div class="clear-menu" id="clear-options" hidden>
           <button type="button" data-clear-scope="manual" data-i18n="Manual">Manual</button>
           <button type="button" data-clear-scope="automatic" data-i18n="Automático">Automático</button>
           <button type="button" data-clear-scope="all" data-i18n="Ambos">Ambos</button>
@@ -25,7 +26,7 @@
     </div>
   </header>
 
-  <nav class="tabs" aria-label="Seções da extensão">
+  <nav class="tabs" data-i18n-title="Seções da extensão" aria-label="Seções da extensão">
     <button class="tab active" type="button" data-view="history" data-i18n="Histórico">Histórico</button>
     <button class="tab" type="button" data-view="changed" data-i18n="Alterados">Alterados</button>
     <button class="tab" type="button" data-view="deleted" data-i18n="Apagados">Apagados</button>
@@ -34,20 +35,20 @@
   <main>
     <section class="view active" data-panel="history">
       <div class="section-heading">
-        <div><span data-i18n="Operações">Operações</span><h2 data-i18n="Histórico completo">Histórico completo</h2></div>
-        <div class="history-filter" aria-label="Tipo de histórico">
+        <h2 data-i18n="Histórico completo">Histórico completo</h2>
+        <strong class="count" data-count="history" aria-live="polite">0</strong>
+        <div class="history-filter" role="group" data-i18n-title="Tipo de histórico" aria-label="Tipo de histórico">
           <button type="button" data-history-mode="manual" data-i18n="Manual">Manual</button>
           <button type="button" data-history-mode="automatic" data-i18n="Automático">Automático</button>
           <button class="active" type="button" data-history-mode="all" data-i18n="Ambos">Ambos</button>
         </div>
-        <strong class="count" data-count="history">0</strong>
       </div>
       <div class="list" data-list="history"></div>
     </section>
 
     <section class="view" data-panel="changed">
       <div class="section-heading">
-        <div><span data-i18n="Regras automáticas">Regras automáticas</span><h2 data-i18n="Metadatas alterados">Metadatas alterados</h2></div>
+        <h2 data-i18n="Metadatas alterados">Metadatas alterados</h2>
         <strong class="count" data-count="changed">0</strong>
       </div>
       <div class="list" data-list="changed"></div>
@@ -55,7 +56,7 @@
 
     <section class="view" data-panel="deleted">
       <div class="section-heading">
-        <div><span data-i18n="Regras automáticas">Regras automáticas</span><h2 data-i18n="Metadatas apagados">Metadatas apagados</h2></div>
+        <h2 data-i18n="Metadatas apagados">Metadatas apagados</h2>
         <strong class="count" data-count="deleted">0</strong>
       </div>
       <div class="list" data-list="deleted"></div>

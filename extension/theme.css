@@ -1,0 +1,31 @@
+/* Local to the extension package; the web editor loads the same palette. */
+:root {
+  color-scheme: dark;
+  --ui-font: Inter, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --bg: #101012;
+  --surface: #19191c;
+  --surface2: #252529;
+  --hover: #303035;
+  --selected: #3a3a40;
+  --border: #343438;
+  --text: #f4f3f5;
+  --muted: #aaaab3;
+  --primary: #d12732;
+  --primary-hover: #df2e39;
+  --accent: #ff7279;
+  --accent-soft: #ff646916;
+  --success: #7ad6a4;
+  --focus: #ffa4a8;
+  --radius: 6px;
+  --floating-shadow: 0 6px 22px #0004;
+}
+
+body { background: var(--bg); color: var(--text); font-family: var(--ui-font); }
+button, input, select, textarea { font-family: inherit; }
+body :is(button, a, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+@media (forced-colors: active) {
+  button.active { outline: 2px solid Highlight; outline-offset: -2px; }
+}

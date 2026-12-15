@@ -18,6 +18,7 @@ $firefoxZip = Join-Path $distRoot "collagerfm-firefox-$releaseVersion.zip"
 $sharedFiles = @(
     "background.js",
     "bridge.js",
+    "theme.css",
     "history.css",
     "history.html",
     "history.js",

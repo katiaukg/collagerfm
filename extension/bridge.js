@@ -713,34 +713,35 @@ function mountHistoryUi() {
       .launcher {
         position: fixed; top: 1rem; right: 1rem; z-index: 2147483645;
         width: 2.75rem; height: 2.75rem; display: grid; place-items: center;
-        padding: 0; border: 1px solid #ef4444; border-radius: 50%;
-        background: #ef444426; color: #fff; box-shadow: 0 .6rem 1.7rem #0009;
+        padding: 0; border: 0; border-radius: 8px;
+        background: var(--primary, #d12732); color: #fff; box-shadow: 0 2px 8px #0003;
         cursor: grab; touch-action: none; user-select: none;
       }
       .launcher.dragging { cursor: grabbing; }
       .launcher svg { width: 1.45rem; height: 1.45rem; fill: currentColor; }
       .panel {
         position: fixed; top: 0; left: 0; z-index: 2147483646;
-        width: min(23rem, calc(100vw - 2rem)); display: none; overflow: hidden;
+        width: min(23rem, calc(100vw - 2rem)); display: none; overflow: auto;
         max-height: calc(100dvh - 1rem);
-        border: 1px solid #ffffff24; border-radius: 8px; background: #171717fa;
-        color: #e8e8e8; box-shadow: 0 1rem 3rem #000d;
-        font: 500 .75rem/1.45 Inter, system-ui, sans-serif;
+        border: 1px solid var(--border, #343438); border-radius: 8px; background: var(--surface, #19191c);
+        color: var(--text, #f4f3f5); box-shadow: var(--floating-shadow, 0 6px 22px #0004);
+        font: 400 .75rem/1.45 var(--ui-font, Inter, system-ui, sans-serif);
+        overflow-wrap: anywhere;
       }
       .panel.open { display: block; }
       .head, .nav { display: flex; align-items: center; gap: .55rem; }
       .head { padding: .75rem; border-bottom: 1px solid #ffffff12; }
       .badge {
         width: 1.9rem; height: 1.9rem; flex: 0 0 1.9rem; display: grid;
-        place-items: center; border: 1px solid #ef4444; border-radius: 50%;
-        background: #ef444426; color: #fff;
+        place-items: center; border-radius: 4px;
+        background: var(--primary, #d12732); color: #fff;
       }
       .badge svg { width: 1rem; height: 1rem; fill: currentColor; }
       .badge img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
       .badge.has-cover { overflow: hidden; border-color: #ffffff28; background: #222; }
       .heading { min-width: 0; flex: 1; }
-      .heading small { display: block; color: #888; font-size: .56rem; font-weight: 800; text-transform: uppercase; }
-      .title { display: block; overflow: hidden; color: #fff; font-size: .78rem; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+      .heading small { display: block; color: #aaaab3; font-size: .7rem; }
+      .title { display: block; color: #fff; font-size: .82rem; font-weight: 600; }
       .icon {
         width: 2rem; height: 2rem; flex: 0 0 2rem; display: grid; place-items: center;
         padding: 0; border: 1px solid #ffffff18; border-radius: 6px;
@@ -750,20 +751,20 @@ function mountHistoryUi() {
       .icon.active { border-color: #ef444488; background: #ef444420; color: #fff; }
       .icon svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
       .head .icon { border: 0; border-radius: 0; background: transparent; }
-      .head .icon:hover, .head .icon:focus-visible { color: #fff; outline: 0; }
+      .head .icon:hover, .head .icon:focus-visible { color: #fff; }
       .head .icon.active { background: transparent; color: #ef4444; }
       .icon[hidden], .history-view[hidden], .rules-view[hidden], .nav[hidden] { display: none !important; }
       .body { padding: .8rem; }
       .empty { padding: 1.2rem .5rem; color: #888; text-align: center; }
-      .time { color: #777; font-size: .58rem; }
-      .target { margin-top: .45rem; color: #ddd; font-size: .68rem; font-weight: 700; }
-      .message { margin-top: .55rem; color: #fff; font-size: .7rem; }
-      .events { display: flex; flex-direction: column; gap: .25rem; margin-top: .65rem; color: #8c8c8c; font-size: .64rem; }
-      .event::before { content: '•'; margin-right: .35rem; color: #ef4444; }
+      .time { color: #aaaab3; font-size: .7rem; font-variant-numeric: tabular-nums; }
+      .target { margin-top: .35rem; font-size: .85rem; font-weight: 600; }
+      .message { margin-top: .4rem; color: #ddd; }
+      .events { display: flex; flex-direction: column; gap: .2rem; margin-top: .6rem; color: #aaaab3; font-size: .7rem; }
+      .event::before { content: '•'; margin-right: .35rem; color: #aaaab3; }
       .restore {
-        width: 100%; margin-top: .8rem; padding: .65rem; border: 1px solid #22c55e88;
-        border-radius: 6px; background: #123d24; color: #8af0ad;
-        font-size: .68rem; font-weight: 800; cursor: pointer;
+        width: 100%; margin-top: .8rem; padding: .65rem; border: 0;
+        border-radius: 6px; background: #19382e; color: #93ebbe;
+        font-size: .75rem; font-weight: 600; cursor: pointer;
       }
       .nav { justify-content: space-between; padding: .65rem .8rem; border-top: 1px solid #ffffff12; }
       .position { min-width: 4rem; color: #888; font-size: .62rem; text-align: center; }
@@ -774,22 +775,20 @@ function mountHistoryUi() {
       }
       .clear-menu[hidden] { display: none !important; }
       .clear-choice {
-        min-height: 2rem; padding: .4rem; border: 1px solid #ef444455; border-radius: 5px;
-        background: #ef444410; color: #ff9ca3; font-size: .58rem; font-weight: 800;
-        text-transform: uppercase; cursor: pointer;
+        min-height: 2rem; padding: .4rem; border: 0; border-radius: 5px;
+        background: #ef444410; color: #ff9ca3; font-size: .75rem; cursor: pointer;
       }
-      .clear-choice:hover, .clear-choice:focus-visible { border-color: #ef4444; background: #ef444420; outline: 0; }
+      .clear-choice:hover, .clear-choice:focus-visible { background: #ef444420; }
+      :focus-visible { outline: 2px solid var(--focus, #ffa4a8); outline-offset: 1px; }
       .rules-view { max-height: min(67vh, 34rem); overflow: auto; padding: .8rem; }
       .rules-section + .rules-section { margin-top: 1rem; }
       .rules-section h3 {
-        margin: 0 0 .5rem; color: #fff; font-size: .65rem;
-        letter-spacing: .04em; text-transform: uppercase;
+        margin: 0 0 .5rem; color: #fff; font-size: .82rem;
       }
       .rules-list { display: flex; flex-direction: column; gap: .45rem; }
       .rule-row {
         display: flex; align-items: center; justify-content: space-between; gap: .7rem;
-        padding: .65rem; border: 1px solid #ffffff14; border-radius: 6px;
-        background: #ffffff05;
+        padding: .5rem 0; border-top: 1px solid #ffffff14;
       }
       .rule-cover {
         width: 2.45rem; height: 2.45rem; flex: 0 0 2.45rem; display: grid; place-items: center;
@@ -797,9 +796,8 @@ function mountHistoryUi() {
       }
       .rule-cover img { width: 100%; height: 100%; object-fit: cover; }
       .rule-copy { min-width: 0; display: flex; flex-direction: column; gap: .12rem; }
-      .rule-copy strong { overflow-wrap: anywhere; color: #fff; font-size: .68rem; }
-      .rule-copy > span { overflow-wrap: anywhere; color: #aaa; font-size: .61rem; }
-      .rule-copy small { color: #777; font-size: .55rem; }
+      .rule-copy strong { color: #fff; font-size: .78rem; }
+      .rule-copy > span, .rule-copy small { color: #aaaab3; font-size: .7rem; }
       .rule-controls {
         flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: .35rem;
       }
@@ -808,9 +806,9 @@ function mountHistoryUi() {
         accent-color: #22c55e; cursor: pointer;
       }
       .rule-remove {
-        width: 1.25rem; height: 1.25rem; display: grid; place-items: center;
-        padding: 0; border: 1px solid #ef444466; border-radius: 4px;
-        background: #ef444414; color: #ff8f98; font-size: 1rem; line-height: 1;
+        width: 1.75rem; height: 1.75rem; display: grid; place-items: center;
+        padding: 0; border: 0; border-radius: 4px;
+        background: transparent; color: #ff8f98; font-size: 1.25rem; line-height: 1;
         cursor: pointer;
       }
       .rule-remove:disabled { opacity: .35; cursor: default; }
@@ -831,8 +829,7 @@ function mountHistoryUi() {
         stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
       }
       .rules-empty {
-        padding: .75rem; border: 1px dashed #ffffff16; border-radius: 6px;
-        color: #777; font-size: .62rem; text-align: center;
+        padding: .75rem; color: #aaaab3; font-size: .75rem; text-align: center;
       }
       @media (max-width: 47.999rem) {
         .launcher {
