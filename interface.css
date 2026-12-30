@@ -774,6 +774,51 @@ body.query-clean #dl-btn:hover { opacity: 1; background: var(--primary-hover); }
   .sidebar .local-workspace-tool { flex-basis: 44px; }
 }
 
+#mobile-progress { display: none; }
+@media (max-width: 47.999rem) {
+  #mobile-progress {
+    position: fixed;
+    z-index: 910;
+    top: calc(var(--mobile-header-h) + env(safe-area-inset-top) + 10px);
+    left: 50%;
+    width: max-content;
+    max-width: calc(100% - 32px);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    background: #1c1c20f5;
+    border: 1px solid #ffffff21;
+    border-radius: 7px;
+    font: 500 13px/1.35 var(--ui-font);
+    color: var(--text);
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transform: translate(-50%, -10px);
+    transition: opacity .22s, transform .25s ease-out, visibility .25s;
+  }
+  #mobile-progress::before {
+    content: '';
+    flex: 0 0 16px;
+    height: 16px;
+    border: 2px solid #ffffff30;
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin .75s linear infinite paused;
+  }
+  .mobile-progress-active #mobile-progress {
+    opacity: 1;
+    visibility: visible;
+    transform: translate(-50%, 0);
+  }
+  .mobile-progress-active #mobile-progress::before { animation-play-state: running; }
+  .mobile-progress-active #spinner, .mobile-progress-active #status:not(.error) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #mobile-progress { transition: none; }
+  #mobile-progress::before { animation: none; }
+}
 #workspace-notice {
   position: fixed;
   z-index: 10000;

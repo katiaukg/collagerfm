@@ -300,6 +300,7 @@
   }
 
   async function restoreSession(saved) {
+    mobileProgress.start('restore');
     restoring = true;
     awaitingLiveRefresh = false;
     stopRecentLiveUpdates();
@@ -363,6 +364,7 @@
       }
       document.dispatchEvent(new Event('collager:session-preview'));
     } finally {
+      mobileProgress.finish('restore');
       restoring = false;
       if (refreshed) scheduleSave();
     }

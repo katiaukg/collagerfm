@@ -5655,6 +5655,7 @@
   </div>
 </aside>
 
+<div id="mobile-progress" role="status" aria-live="polite"><span></span></div>
 <main class="preview-area">
   <aside id="status-history-dock" aria-label="Console e títulos alterados">
     <div id="status-history-preview" aria-live="polite"></div>
@@ -12687,11 +12688,17 @@ const lastfmQueueFeedbackController = (() => {
     }, milliseconds);
   };
   const showPageLoading = pageNumber => {
+    if (matchMedia('(max-width: 47.999rem)').matches) {
+      mobileProgress.start('page');
+      mobileProgress.message(uiText(`Carregando até a página ${pageNumber}...`));
+      return;
+    }
     pageLoadingStatus.textContent = `Carregando até a página ${pageNumber}...`;
     pageLoadingStatus.hidden = false;
     sync();
   };
   const hidePageLoading = () => {
+    mobileProgress.finish('page');
     pageLoadingStatus.hidden = true;
     pageLoadingStatus.textContent = '';
     sync();
@@ -16676,7 +16683,10 @@ async function goToTemporalCollagePage(pageNumber) {
     triggerHapticFeedback('short');
     await runDraw();
     const visibleIndices = currentItems.map(item => allFetchedItems.indexOf(item)).filter(index => index >= 0);
-    loadRecentImageIndices(visibleIndices, currentApiKey, recentLiveGeneration).catch(() => {});
+    const pageImages = loadRecentImageIndices(visibleIndices, currentApiKey, recentLiveGeneration);
+    const task = Symbol('page-images');
+    mobileProgress.start(task);
+    pageImages.finally(() => mobileProgress.finish(task)).catch(() => {});
   } catch (error) {
     showStatus(`Erro ao carregar a próxima página: ${error.message}`, true);
   } finally {
@@ -17851,7 +17861,9 @@ async function generate({ refreshOnly = false } = {}) {
     // Modos temporais mostram os metadados primeiro e completam as capas
     // progressivamente, sem bloquear a primeira visualização da collage.
     if (isTemporalMode) {
-      loadRecentImagesProgressively(effectiveType, apikey).catch(error => {
+      const artworkTask = Symbol('artwork');
+      mobileProgress.start(artworkTask);
+      loadRecentImagesProgressively(effectiveType, apikey).finally(() => mobileProgress.finish(artworkTask)).catch(error => {
         if (error.message !== 'cancelled') console.warn('Carregamento progressivo da collage temporal:', error);
       });
       if (isRecentMode) {
@@ -24136,7 +24148,30 @@ function closeStatusConsole() {
   }
 })();
 
+const mobileProgress = (() => {
+  const tasks = new Set();
+  const label = document.querySelector('#mobile-progress span');
+  let timer;
+  return {
+    start(task) {
+      clearTimeout(timer);
+      tasks.add(task);
+      label.textContent = uiText('Carregando imagens...');
+      document.body.classList.add('mobile-progress-active');
+    },
+    message(text) {
+      if (tasks.size) label.textContent = text;
+    },
+    finish(task) {
+      if (!tasks.delete(task) || tasks.size) return;
+      timer = setTimeout(() => document.body.classList.remove('mobile-progress-active'), 180);
+    },
+  };
+})();
+
 function setLoading(on) {
+  if (on) mobileProgress.start('generation');
+  else mobileProgress.finish('generation');
   document.getElementById('spinner').classList.toggle('visible', on);
   document.getElementById('history-panels').classList.toggle('generating', on);
   const btn = document.getElementById('gen-btn');
@@ -24192,6 +24227,7 @@ function showStatus(msg, err=false, iconName='') {
   el.style.display='';
   el.className = 'status-msg'+(err?' error':'');
   const renderedText = uiText(text);
+  if (!err) mobileProgress.message(renderedText);
   if (err) {
     if (missingAccount || /api key|chave padrão/i.test(text)) {
       workspaceNotice(renderedText, 'Informar conta', () => window.openLastfmApiSettings());
@@ -26608,8 +26644,15 @@ const htmlSrc = unwrapUrl(toAbsoluteUrl(htmlSrcRaw, referrer));
 
     document.addEventListener('collager:show-setup', () => setMobileView('setup', { scroll: false }));
     document.addEventListener('collager:session-preview', () => {
+      const entering = isMobile() && body.dataset.mobileView !== 'preview';
       syncMobileGeneratedState();
       setMobileView('preview', { scroll: false });
+      if (entering && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        previewArea.animate([
+          { opacity: 0, transform: 'translateX(24px)' },
+          { opacity: 1, transform: 'none' },
+        ], { duration: 320, easing: 'cubic-bezier(.2,.75,.25,1)' });
+      }
     });
 
     function updateMobileEditPreview() {

@@ -78,6 +78,15 @@ const fixture = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0l
         downloadFilenameMode, customImageRefs[0]?.source]), [false, 'webp', 2, 'period', 'itunes']);
       if (mobile) {
         assert.equal(await page.getAttribute('body', 'data-mobile-view'), 'preview');
+        await page.evaluate(() => {
+          mobileProgress.start('first');
+          mobileProgress.start('second');
+          mobileProgress.finish('first');
+        });
+        await page.waitForTimeout(500);
+        assert(await page.isVisible('#mobile-progress'));
+        await page.evaluate(() => mobileProgress.finish('second'));
+        await page.waitForSelector('#mobile-progress', { state: 'hidden' });
         assert(!await page.isVisible('.sidebar'));
         await page.click('#mobile-view-toggle');
       }
