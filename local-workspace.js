@@ -35,13 +35,84 @@
     status.dataset.message = message;
   }
 
-  function updateUsage() {
-    const bytes = [...covers.values()].reduce((total, cover) => total + cover.blob.size, 0) + (session?.bytes || 0);
+  const library = document.getElementById('cover-library');
+  const list = document.getElementById('cover-library-list');
+  const libraryUrls = new Set();
+
+  function formatSize(bytes) {
     const unit = bytes < 1048576 ? 'KB' : 'MB';
     const size = new Intl.NumberFormat(document.documentElement.lang || 'pt-BR', { maximumFractionDigits: 1 }).format(bytes / (unit === 'KB' ? 1024 : 1048576));
-    usage.textContent = `${uiText('Capas preservadas')}: ${covers.size} · ${size} ${unit}`;
+    return size + ' ' + unit;
+  }
+
+  function updateUsage() {
+    const bytes = [...covers.values()].reduce((total, cover) => total + cover.blob.size, 0);
+    usage.textContent = `${uiText('Capas preservadas')}: ${covers.size} · ${formatSize(bytes)}`;
+    document.getElementById('cover-library-summary').textContent = usage.textContent
+      + ' · ' + uiText('Sessão local') + ': ' + formatSize(session?.bytes || 0);
     exportButton.disabled = !covers.size && !session;
   }
+
+  function clearLibrary() {
+    list.replaceChildren();
+    libraryUrls.forEach(url => URL.revokeObjectURL(url));
+    libraryUrls.clear();
+  }
+
+  function renderLibrary() {
+    clearLibrary();
+    if (!covers.size) list.textContent = uiText('Nenhuma capa preservada.');
+    for (const record of [...covers.values()].sort((a, b) => b.updatedAt - a.updatedAt)) {
+      const row = document.createElement('div');
+      const image = new Image();
+      image.alt = '';
+      image.loading = 'lazy';
+      image.src = URL.createObjectURL(record.blob);
+      libraryUrls.add(image.src);
+      const info = document.createElement('div');
+      const title = document.createElement('strong');
+      title.textContent = record.item.name;
+      const detail = document.createElement('small');
+      detail.textContent = [record.item.artist?.name, uiText(TYPE_LABELS[record.type]),
+        uiText(providerNames[record.source] || ''), formatSize(record.blob.size)].filter(Boolean).join(' · ');
+      info.append(title, detail);
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.textContent = uiText('Remover');
+      remove.addEventListener('click', async () => {
+        if (!confirm(uiText('Remover a capa preservada deste navegador?') + '\n' + record.item.name)) return;
+        remove.disabled = true;
+        if (!await forgetCover(record.item, record.type)) {
+          remove.disabled = false;
+          detail.textContent = uiText('Não foi possível atualizar o armazenamento local.');
+          return;
+        }
+        const pool = allFetchedItems;
+        const affected = record.type === getDrawType()
+          ? currentItems.filter(item => coverKey(item, record.type) === record.key) : [];
+        if (affected.length && !generationQueryState) {
+          captureCurrentCollageMemory();
+          recordTimelineAction('Capa preservada removida.');
+          const url = await resolveImageUrl(affected[0], record.type, currentApiKey).catch(() => '');
+          const image = url ? await loadImage(url).catch(() => null) : null;
+          if (pool === allFetchedItems && !generationQueryState && !covers.has(record.key)) {
+            for (const item of affected) {
+              const index = pool.indexOf(item);
+              if (index < 0 || customImages[index]) continue;
+              item._coverSource = affected[0]._coverSource;
+              poolImageCache.set(index, image);
+            }
+            await runDraw();
+          }
+        }
+        if (library.open) renderLibrary();
+      });
+      row.append(image, info, remove);
+      list.append(row);
+    }
+  }
+  usage.addEventListener('click', () => { renderLibrary(); library.showModal(); });
+  library.addEventListener('close', clearLibrary);
 
   const ready = store.covers().then(records => {
     records.forEach(record => { if (record.blob instanceof Blob) covers.set(record.key, record); });
@@ -85,14 +156,14 @@
     persistCollageMemories();
   }
 
-  async function rememberCover(item, type, image, originalBlob) {
+  async function rememberCover(item, type, image, originalBlob, source = '') {
     const key = coverKey(item, type);
     pendingCovers.add(key);
     try {
       await ready;
       const blob = originalBlob?.type?.startsWith('image/') ? originalBlob : await imageBlob(image);
       if (!blob) { setStatus('Não foi possível preservar esta capa.', true); return false; }
-      const record = { key, type, item: snapshotMemoryItem(item, type), blob, updatedAt: Date.now() };
+      const record = { key, type, item: snapshotMemoryItem(item, type), blob, source, updatedAt: Date.now() };
       covers.set(key, record);
       decodedCovers.set(key, { record, image });
       imageBlobs.set(image, Promise.resolve(blob));
@@ -111,19 +182,21 @@
   async function forgetCover(item, type) {
     await ready;
     const key = coverKey(item, type);
-    await store.deleteCover(key).catch(() => setStatus('Não foi possível atualizar o armazenamento local.', true));
+    try { await store.deleteCover(key); }
+    catch { setStatus('Não foi possível atualizar o armazenamento local.', true); return false; }
     covers.delete(key);
     decodedCovers.delete(key);
     editedKeys.add(key);
     forgetLegacyReferences(item, type);
     allFetchedItems.forEach((candidate, index) => {
-      if (coverKey(candidate, type) !== key) return;
+      if (getDrawType() !== type || coverKey(candidate, type) !== key) return;
       delete customImages[index];
       delete customImageRefs[index];
       poolImageCache.delete(index);
     });
     updateUsage();
     scheduleSave();
+    return true;
   }
 
   async function applyCovers(items, type) {
@@ -142,7 +215,7 @@
       const index = allFetchedItems.indexOf(item);
       if (!image || index < 0 || covers.get(key) !== record || pendingCovers.has(key)) return;
       customImages[index] = image;
-      customImageRefs[index] = { kind: 'preserved' };
+      customImageRefs[index] = { kind: 'preserved', source: record.source || '' };
       poolImageCache.set(index, image);
     }));
   }
@@ -234,6 +307,8 @@
     try {
       const snapshot = structuredClone(saved.snapshot);
       snapshot.settings = safeSettings(snapshot.settings);
+      snapshot.settings.jsState.headerInteractiveGridVisible = false;
+      snapshot.settings.fields = snapshot.settings.fields.filter(field => field.id !== 'header-interactive-grid-enabled');
       snapshot.runtime.preservedCovers = [...covers];
       const deserializeImages = entries => Promise.all(entries.map(async ([index, blob]) => [index, await decode(blob)]));
       snapshot.runtime.poolImageCache = await deserializeImages(saved.images);
@@ -262,6 +337,9 @@
       };
       const restored = await restoreStatusHistoryEntry({ id: 0, snapshot }, { prepareDraw });
       if (!restored) throw new Error('Session restore failed');
+      interactiveHeaderSelectedKey = '';
+      syncHeaderInteractiveUi();
+      document.dispatchEvent(new Event('collager:session-preview'));
       syncHeaderImageUi();
       updateTemporalPaginationControls();
       notifyQueryConfigurationChanged();
@@ -282,6 +360,7 @@
           startRecentLiveUpdates(String(saved.username || '').trim(), currentApiKey, { applyMetadataRules: false });
         }
       }
+      document.dispatchEvent(new Event('collager:session-preview'));
     } finally {
       restoring = false;
       if (refreshed) scheduleSave();

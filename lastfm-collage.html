@@ -4243,7 +4243,7 @@
         <label class="toggle-switch"><input type="checkbox" id="local-session-enabled"><span class="toggle-slider"></span></label>
       </div>
       <div class="local-workspace-footer">
-        <span id="local-workspace-usage" aria-live="polite"></span>
+        <button type="button" id="local-workspace-usage" aria-live="polite" aria-haspopup="dialog" title="Gerenciar capas"></button>
         <button type="button" id="local-backup-export" class="local-workspace-tool" title="Exportar backup local" aria-label="Exportar backup local" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg></button>
         <button type="button" id="local-backup-import" class="local-workspace-tool" title="Importar backup local" aria-label="Importar backup local"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M5 17v4h14v-4"/></svg></button>
         <input type="file" id="local-backup-file" accept=".json,application/json" hidden>
@@ -5915,6 +5915,18 @@
   </div>
 </div>
 
+<dialog id="cover-library" aria-labelledby="cover-library-title">
+  <header><strong id="cover-library-title">Gerenciar capas</strong>
+    <form method="dialog"><button aria-label="Fechar">×</button></form>
+  </header>
+  <div id="cover-library-summary"></div>
+  <div id="cover-library-list" data-i18n-skip></div>
+</dialog>
+<aside id="workspace-notice" aria-live="polite" aria-atomic="true" inert>
+  <span></span>
+  <button type="button" id="notice-action"></button>
+  <button type="button" id="notice-close" aria-label="Fechar">×</button>
+</aside>
 <div id="language-overlay" class="compact-dialog-overlay" role="dialog" aria-modal="true" aria-labelledby="language-dialog-title" aria-hidden="true">
   <div class="compact-dialog">
     <div class="compact-dialog-title" id="language-dialog-title">Escolher idioma</div>
@@ -6043,6 +6055,10 @@
       </div>
     </div>
 
+    <label class="cover-provider"><span>Fonte da capa</span>
+      <select id="cover-provider-select"></select>
+    </label>
+    <div id="cover-provider-status" role="status"></div>
     <div id="tile-image-section">
       <div id="mobile-paste-target" contenteditable="true" role="textbox" aria-label="Cole a imagem copiada aqui" data-placeholder="Abra a área de transferência do teclado e toque na imagem copiada." hidden></div>
       <div id="paste-hint">A capa escolhida fica salva neste navegador para este artista, álbum ou faixa.</div>
@@ -6438,10 +6454,7 @@ async function fetchYoutubeMusicArtwork(artistName, itemName, kind) {
         context: { client: { clientName: 'WEB_REMIX', clientVersion: config.clientVersion, hl: 'pt-BR', gl: 'BR' } },
         query,
       });
-      requests.push(
-        { url: endpoint, body: requestBody },
-        { url: `https://corsproxy.io/?${encodeURIComponent(endpoint)}`, body: requestBody },
-      );
+      requests.push({ url: endpoint, body: requestBody });
     }
     for (const request of requests) {
       try {
@@ -6826,12 +6839,10 @@ async function fetchItunesTrackImage(artistName, trackName) {
 const IMAGE_PROXIES = [
   url => `https://images.weserv.nl/?url=${encodeURIComponent(url)}&output=jpg&w=300&h=300&fit=cover`,
   url => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
-  url => `https://corsproxy.io/?${encodeURIComponent(url)}`,
 ];
 const API_PROXIES = [
   url => url,
   url => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
-  url => `https://corsproxy.io/?${encodeURIComponent(url)}`,
 ];
 
 // ── Catálogo de fontes disponíveis ──
@@ -12295,8 +12306,8 @@ function resetPeriod() {
   document.querySelectorAll('.qbtn').forEach(b => b.classList.toggle('active', b.dataset.period === DEFAULTS.period));
   applyPeriodModeUI();
   const today = new Date(), firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
-  document.getElementById('date-from').value = firstDay.toISOString().slice(0,10);
-  document.getElementById('date-to').value   = today.toISOString().slice(0,10);
+  document.getElementById('date-from').value = localDateKey(firstDay);
+  document.getElementById('date-to').value   = localDateKey(today);
 }
 
 function resetGrid() {
@@ -12761,15 +12772,16 @@ async function apiFetch(params, options = {}) {
           error.retryAfterMs = Number(data.retryAfterMs || response.headers.get('Retry-After') * 1000 || 0);
           keepOwnKeyActionVisible = true;
           lastfmQueueFeedbackController.keepAction();
-        } else if (data.fallbackRequired || response.status === 503) {
+        } else if (data.fallbackRequired) {
           error.code = 'DEFAULT_LASTFM_KEY_FAILED';
+        } else if ([8, 11, 16].includes(Number(data.code))) {
+          error.code = 'LASTFM_SERVICE_UNAVAILABLE';
         }
         throw error;
       }
       return data;
     } catch (error) {
       if (error.name === 'AbortError') throw new Error('cancelled');
-      if (!error.code) error.code = 'DEFAULT_LASTFM_KEY_FAILED';
       throw error;
     } finally {
       requestFinished = true;
@@ -12786,21 +12798,20 @@ async function apiFetch(params, options = {}) {
     }
   }
 
-  const qs = new URLSearchParams({ ...params, format: 'json' }).toString();
-  const rawUrl = `${LASTFM_BASE}?${qs}`;
-  let lastErr;
-  for (const proxyFn of API_PROXIES) {
-    try {
-      const r = await fetch(proxyFn(rawUrl), { signal: combinedSignal(6000) });
-      const data = await r.json();
-      if (data.error) throw new Error(data.message || `Last.fm error ${data.error}`);
-      return data;
-    } catch(e) {
-      if (e.name === 'AbortError') throw new Error('cancelled');
-      lastErr = e;
+  const qs = new URLSearchParams({ ...params, api_key: suppliedApiKey, format: 'json' });
+  try {
+    const response = await fetch(`${LASTFM_BASE}?${qs}`, { signal: combinedSignal(15000), redirect: 'error' });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data || data.error) {
+      const error = new Error(data?.message || `Last.fm respondeu ${response.status}.`);
+      if ([8, 11, 16].includes(Number(data?.error))) error.code = 'LASTFM_SERVICE_UNAVAILABLE';
+      throw error;
     }
+    return data;
+  } catch (error) {
+    if (error.name === 'AbortError') throw new Error('cancelled');
+    throw error;
   }
-  throw lastErr;
 }
 
 const lastfmProfileCache = new Map();
@@ -12884,7 +12895,12 @@ function capitalizePtMonth(value) {
   return text ? text.charAt(0).toLocaleUpperCase('pt-BR') + text.slice(1) : '';
 }
 
-function formatEditorDate(date, includeTime = false, utc = false) {
+function localDateKey(date) {
+  const pad = n => String(n).padStart(2, '0');
+  return [date.getFullYear(), pad(date.getMonth() + 1), pad(date.getDate())].join('-');
+}
+
+function formatEditorDate(date, includeTime = false) {
   if (!Number.isFinite(date.getTime())) return '';
   const locale = window.collagerI18n?.locale || document.documentElement.lang || 'en-US';
   const monthFormat = document.querySelector('#editor-month-format button.active')?.dataset.month || 'numeric';
@@ -12893,7 +12909,6 @@ function formatEditorDate(date, includeTime = false, utc = false) {
   const order = document.querySelector('#editor-date-order button.active')?.dataset.order || 'ymd';
   const parts = new Intl.DateTimeFormat(locale, {
     day: '2-digit', month, ...(year === 'off' ? {} : { year }),
-    ...(utc ? { timeZone: 'UTC' } : {}),
     ...(includeTime ? { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' } : {}),
   }).formatToParts(date);
   const get = type => parts.find(part => part.type === type)?.value || '';
@@ -12913,15 +12928,16 @@ function formatRecentScrobbleDate(timestampSeconds) {
 
 function formatObsessionDate(dateIso, fallback = '') {
   const date = /^\d{4}-\d{2}-\d{2}$/.test(String(dateIso || ''))
-    ? new Date(`${dateIso}T12:00:00Z`)
+    ? parseLocalDateStart(dateIso)
     : new Date(fallback);
   if (!Number.isFinite(date.getTime())) return String(fallback || '').trim();
-  return formatEditorDate(date, false, true);
+  return formatEditorDate(date);
 }
 
 function getTemporalMetricText(item) {
   if (item?._nowPlaying) return window.t?.('Escutando agora...') || 'Escutando agora...';
   if (item?._temporalType === 'recent' && item._temporalTimestamp > 0) return formatRecentScrobbleDate(item._temporalTimestamp);
+  if (item?._temporalType === 'loved' && item._temporalTimestamp > 0) return formatEditorDate(new Date(item._temporalTimestamp * 1000));
   if (item?._temporalDate) return formatObsessionDate(item._temporalDate);
   return String(item?._temporalText || '').trim();
 }
@@ -13217,6 +13233,7 @@ async function getRecentScrobbleItems(user, apikey, maxItems = 50) {
     .sort((a, b) => Number(Boolean(b._nowPlaying)) - Number(Boolean(a._nowPlaying)));
 }
 
+let obsessionSavedAt = null;
 async function getRecentObsessionItems(user, maxItems = 50) {
   checkCancel();
   showStatus('Buscando obsessões recentes...');
@@ -13257,7 +13274,7 @@ async function getRecentObsessionItems(user, maxItems = 50) {
         signal: window._genSignal || undefined,
       });
       payload = await response.json().catch(() => ({}));
-      if (response.ok) {
+      if (response.ok && Array.isArray(payload.obsessions)) {
         rememberTemporalPaginationTotal(payload.total);
         lastError = null;
         break;
@@ -13275,6 +13292,17 @@ async function getRecentObsessionItems(user, maxItems = 50) {
     try { if (await readFromBrowser()) lastError = null; } catch (error) { browserError = error; }
   }
   if (browserRead) lastError = null;
+  checkCancel();
+  const cacheUser = user.trim().toLowerCase();
+  const store = window.CollagerLocalStore;
+  if (lastError || payload.stale) {
+    const cached = await store?.obsessions(cacheUser).catch(() => null);
+    checkCancel();
+    if (cached?.obsessions?.length && (lastError || cached.savedAt > (payload.savedAt || 0))) {
+      payload = { ...cached, stale: true, obsessions: cached.obsessions.slice(0, maxItems) };
+      lastError = null;
+    }
+  }
   if (lastError) {
     if (browserError?.code === 'LASTFM_ACCESS_CHALLENGE') throw browserError;
     if (accessChallengeError && collagerLastfmExtensionAvailable
@@ -13284,7 +13312,14 @@ async function getRecentObsessionItems(user, maxItems = 50) {
     throw accessChallengeError || lastError;
   }
   obsessionDataIsStale = payload.stale === true;
-  if (obsessionDataIsStale) showStatus('O Last.fm está indisponível. Exibindo o último histórico de obsessões disponível.');
+  obsessionSavedAt = payload.savedAt || null;
+  if (!obsessionDataIsStale) {
+    const record = { obsessions: payload.obsessions, savedAt: payload.savedAt || Date.now(), total: payload.total };
+    await store?.putObsessions(cacheUser, record).catch(() => {});
+  } else {
+    rememberTemporalPaginationTotal(payload.obsessions.length);
+    showStatus('O Last.fm está indisponível. Exibindo o último histórico de obsessões disponível.');
+  }
   return (Array.isArray(payload.obsessions) ? payload.obsessions : []).map(item => ({
     name: item.name || '',
     artist: { name: item.artist || '' },
@@ -13323,7 +13358,7 @@ async function getLovedTrackItems(user, apikey, maxItems = 50) {
     rememberTemporalPaginationTotal(container?.['@attr']?.total);
     const parsed = tracks.map(track => {
       const timestamp = Number(track?.date?.uts || 0);
-      const dateIso = timestamp > 0 ? new Date(timestamp * 1000).toISOString().slice(0, 10) : '';
+      const dateIso = timestamp > 0 ? localDateKey(new Date(timestamp * 1000)) : '';
       return {
         name: track?.name || '',
         artist: { name: track?.artist?.name || track?.artist?.['#text'] || track?.artist || '' },
@@ -13442,8 +13477,13 @@ function getCustomDateRangeValidation(dateFrom, dateTo) {
   if (dateFrom > dateTo) return { ok: false, message: 'A data "De" deve ser anterior ou igual a "Até".' };
   const from = parseLocalDateStart(dateFrom);
   const to = parseLocalDateEnd(dateTo);
-  const days = Math.ceil((to - from) / (24 * 60 * 60 * 1000));
-  if (days > CUSTOM_NEW_MAX_DAYS) {
+  // Count inclusive calendar dates independently of local clock changes.
+  const days = 1 + (Date.parse(dateTo) - Date.parse(dateFrom)) / 86400000;
+  const includesLeapDay = [from.getFullYear(), to.getFullYear()].some(year => {
+    const leap = new Date(year, 1, 29);
+    return leap.getMonth() === 1 && leap >= from && leap <= to;
+  });
+  if (days > CUSTOM_NEW_MAX_DAYS + Number(includesLeapDay)) {
     return { ok: false, message: 'Modo Novos com datas customizadas aceita no máximo 1 ano.' };
   }
   return {
@@ -13669,7 +13709,6 @@ async function fetchDeezer(endpoint) {
     ...serverAttempts,
     { label: 'direto',      run: () => fetch(url, { signal: combinedSignal(6000) }) },
     { label: 'allorigins',  run: () => fetch(`https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`, { signal: combinedSignal(5000) }) },
-    { label: 'corsproxy',   run: () => fetch(`https://corsproxy.io/?${encodeURIComponent(url)}`, { signal: combinedSignal(5000) }) },
   ];
   for (const { label, run } of attempts) {
     try {
@@ -13748,7 +13787,7 @@ async function getSharedResolvedImage(item, type, sources) {
       const url = sharedResolvedImageCache.get(key)?.get(source) || '';
       if (!url) continue;
       const image = await loadImage(url).catch(() => null);
-      if (image) return url;
+      if (image) return { source, url };
       sharedResolvedImageCache.get(key)?.delete(source);
     }
   }
@@ -13938,11 +13977,11 @@ async function resolveImageUrl(item, type, apikey, options = {}) {
   const sourceConfig = options.sourceConfig || getImageSourceConfigForDraw(type, item);
   const sources = sourceConfig.order.filter(source => sourceConfig.active.has(source));
   const cacheKey = [sourceConfig.sourceType, type, artistName, item.albumName || '', itemName, sources.join('>')].join('|').toLowerCase();
-  if (resolvedImageUrlCache.has(cacheKey)) return resolvedImageUrlCache.get(cacheKey);
-  const sharedUrl = await getSharedResolvedImage(item, type, sources);
-  if (sharedUrl) {
-    resolvedImageUrlCache.set(cacheKey, sharedUrl);
-    return sharedUrl;
+  const cached = resolvedImageUrlCache.get(cacheKey) || await getSharedResolvedImage(item, type, sources);
+  if (cached) {
+    item._coverSource = cached.source;
+    resolvedImageUrlCache.set(cacheKey, cached);
+    return cached.url;
   }
 
   for (const source of sources) {
@@ -13979,7 +14018,8 @@ async function resolveImageUrl(item, type, apikey, options = {}) {
         // cadeia e impedia que Spotify/YouTube fossem tentados.
         const verifiedImage = await loadImage(url).catch(() => null);
         if (verifiedImage) {
-          resolvedImageUrlCache.set(cacheKey, url);
+          item._coverSource = source;
+          resolvedImageUrlCache.set(cacheKey, { source, url });
           rememberSharedResolvedImage(item, type, source, url);
           return url;
         }
@@ -14322,7 +14362,7 @@ async function loadImageUncached(src) {
     ? `/api/lastfm-image?url=${encodeURIComponent(src)}`
     : '';
   const attempts = (isYouTube
-    ? [ src, `https://corsproxy.io/?${encodeURIComponent(src)}`, `https://api.allorigins.win/raw?url=${encodeURIComponent(src)}` ]
+    ? [ src, `https://api.allorigins.win/raw?url=${encodeURIComponent(src)}` ]
     : isLastfm
       ? [ localLastfmProxy, src, ...IMAGE_PROXIES.map(fn => fn(src)) ]
       : [ src, ...IMAGE_PROXIES.map(fn => fn(src)) ]).filter(Boolean);
@@ -15867,7 +15907,7 @@ async function drawCollage(items, type, cols, rows, headerLabel, apikey, accentO
   // Load images — usa poolImageCache (Map por índice do pool, nunca se desloca)
   let loaded = 0;
   const images = await Promise.all(sliced.map(async (item) => {
-    checkCancel();
+    if (!cacheOnlyImages) checkCancel();
     const poolIdx = allFetchedItems.indexOf(item);
     if (poolIdx >= 0 && poolImageCache.has(poolIdx)) return poolImageCache.get(poolIdx);
     // Alterações visuais nunca devem iniciar rede. Se uma imagem ainda não
@@ -15889,11 +15929,11 @@ async function drawCollage(items, type, cols, rows, headerLabel, apikey, accentO
     if (poolIdx >= 0) poolImageCache.set(poolIdx, img || null);
     return img;
   }));
-  checkCancel();
+  if (!cacheOnlyImages) checkCancel();
 
   // Draw tiles
   for (let i=0; i<sliced.length; i++) {
-    checkCancel();
+    if (!cacheOnlyImages) checkCancel();
     const item = sliced[i];
     // Identidade estável do item — nunca se desloca quando a grid é
     // reorganizada (delete/restaurar/mesclar). Usada como chave de
@@ -16575,7 +16615,7 @@ function closeTemporalPagePicker() {
 }
 
 async function goToTemporalCollagePage(pageNumber) {
-  if (temporalPageChangeBusy || !isTemporalCollageRendered()) return;
+  if (generationQueryState || temporalPageChangeBusy || !isTemporalCollageRendered()) return;
   const requestedPage = Math.max(1, Number.parseInt(pageNumber, 10) || 1);
   let pageLoadingVisible = false;
   temporalPageChangeBusy = true;
@@ -16774,6 +16814,28 @@ let downloadScale = 1;
 let downloadQuality = 92;
 let htmlTextMode = 'interactive';
 let downloadFilenameMode = 'saved-at';
+const downloadPreferenceKey = 'collager-download-v1';
+try {
+  const saved = JSON.parse(localStorage.getItem(downloadPreferenceKey) || '{}');
+  if (['png', 'jpg', 'webp', 'bmp'].includes(saved.format)) downloadFormat = saved.format;
+  if ([0.5, 1, 1.5, 2].includes(saved.scale)) downloadScale = saved.scale;
+  if (saved.filename === 'period') downloadFilenameMode = saved.filename;
+  if (saved.output === 'html') downloadOutput = saved.output;
+  if (saved.htmlText === 'always') htmlTextMode = saved.htmlText;
+  if (Number.isInteger(saved.quality) && saved.quality >= 1 && saved.quality <= 100) downloadQuality = saved.quality;
+} catch { /* Storage may be blocked. */ }
+function saveDownloadPreferences() {
+  try {
+    localStorage.setItem(downloadPreferenceKey, JSON.stringify({
+      format: downloadFormat, scale: downloadScale, filename: downloadFilenameMode,
+      output: downloadOutput, quality: downloadQuality, htmlText: htmlTextMode,
+    }));
+  } catch { /* Keep the current choices in memory. */ }
+}
+document.getElementById('download-settings-panel').addEventListener('click', event => {
+  if (event.target.closest('button')) saveDownloadPreferences();
+});
+document.getElementById('download-quality').addEventListener('change', saveDownloadPreferences);
 
 const DOWNLOAD_MIME_TYPES = {
   png: 'image/png',
@@ -17204,6 +17266,7 @@ function getDownloadBaseName(now = new Date()) {
   const type = filenamePart(state.mode || currentType, 'collage');
   const savedDate = formatDownloadDate(now);
   if (downloadFilenameMode === 'saved-at') return `collager_${type}_${formatDownloadDate(now, true)}`;
+  if (isTemporalCollageType(type)) return `collager_${type}${temporalCollagePage + 1}_${savedDate}`;
 
   const customSubtitle = customHeaderSubtitle(getHeaderSubtitleScopeForQuery(state));
   if (customSubtitle) return `collager_${type}_${filenamePart(customSubtitle, 'periodo')}_${savedDate}`;
@@ -17517,6 +17580,7 @@ async function generate({ refreshOnly = false } = {}) {
   const user   = document.getElementById('username').value.trim();
   const apikey = document.getElementById('apikey').value.trim();
   if (!user) { showStatus('Preencha o usuário.', true); return false; }
+  if (generationQueryState) return false;
   stopRecentLiveUpdates();
 
   const cols = parseInt(document.getElementById('cols').value);
@@ -17528,9 +17592,20 @@ async function generate({ refreshOnly = false } = {}) {
   // Antes de substituir a collage atual, guarda suas exclusões, mesclagens,
   // textos e referências de imagem usando identidades estáveis.
   captureCurrentCollageMemory();
-  if (!refreshOnly && previousRenderedType && previousRenderedType !== requestedQueryState.effectiveType) {
-    setArtistSubDefaultsForEffectiveType(requestedQueryState.effectiveType);
-  }
+  const hadVisibleCollage = document.getElementById('collage-wrap').classList.contains('visible');
+  const previousApiKey = currentApiKey;
+  const previousUser = canonicalLastfmUsername;
+  let rollback;
+  clearWorkspaceNotice();
+  const previousPagination = {
+    page: temporalCollagePage,
+    hasMore: temporalPaginationHasMore,
+    limit: temporalPaginationRequestedLimit,
+    total: temporalPaginationEstimatedTotal,
+    cache: temporalApiPageCache,
+    obsessionsStale: obsessionDataIsStale,
+  };
+  let replacingCollage = false;
   generationQueryState = requestedQueryState;
   temporalCollagePage = 0;
   temporalPaginationHasMore = false;
@@ -17543,6 +17618,17 @@ async function generate({ refreshOnly = false } = {}) {
   _genAbortController = new AbortController();
   const genSignal = _genAbortController.signal;
   window._genSignal = genSignal; // acessível por apiFetch, loadImage, fetchDeezer, fetchYoutube
+  const fetchGenerationItems = async read => {
+    try {
+      return await read();
+    } catch (error) {
+      if (error.code !== 'LASTFM_SERVICE_UNAVAILABLE') throw error;
+      showStatus('O Last.fm falhou. Tentando mais uma vez...');
+      await new Promise(resolve => setTimeout(resolve, 1200));
+      if (genSignal.aborted) throw new Error('cancelled');
+      return read();
+    }
+  };
   window._lastfmQueueGroup = globalThis.crypto?.randomUUID?.()
     || `job_${Date.now()}_${Math.random().toString(36).slice(2)}`;
   clearInterval(_lastfmQueueHeartbeatTimer);
@@ -17556,16 +17642,6 @@ async function generate({ refreshOnly = false } = {}) {
     }).catch(() => {});
   }, 4000);
   setLoading(true);
-  if (!refreshOnly) document.getElementById('collage-wrap').classList.remove('visible');
-  updateTemporalPaginationControls();
-  if (!refreshOnly) {
-    document.getElementById('dl-btn').classList.remove('visible');
-    customImages = {};
-    customImageRefs = {};
-    customTexts  = {};
-    customPlays  = {};
-    mergeRecords = {};
-  }
   deletedHistoryPage = 0;
   mergedHistoryPage = 0;
   closeHistoryModal();
@@ -17579,18 +17655,17 @@ async function generate({ refreshOnly = false } = {}) {
     const isObsessionsMode = currentType === 'obsessions';
     const isTemporalMode = isRecentMode || isLovedMode || isObsessionsMode;
     const effectiveType = isNewMode ? newSubType : (isSpecificMode ? specificSubType : (isTemporalMode ? 'tracks' : currentType));
-    canonicalLastfmUsername = user;
     const canonicalUsernamePromise = resolveCanonicalLastfmUsername(user, apikey);
 
     if (isRecentMode) {
-      items = await getRecentScrobbleItems(user, apikey, limit);
+      items = await fetchGenerationItems(() => getRecentScrobbleItems(user, apikey, limit));
     } else if (isLovedMode) {
-      items = await getLovedTrackItems(user, apikey, limit);
+      items = await fetchGenerationItems(() => getLovedTrackItems(user, apikey, limit));
     } else if (isObsessionsMode) {
       items = await getRecentObsessionItems(user, limit);
     } else if (isSpecificMode) {
       if (!selectedSpecificArtists.length) { showStatus('Escolha pelo menos um artista específico.', true); setLoading(false); return false; }
-      items = await getSpecificArtistItems(user, apikey, specificSubType, currentPeriod, limit);
+      items = await fetchGenerationItems(() => getSpecificArtistItems(user, apikey, specificSubType, currentPeriod, limit));
       showStatus('Buscando imagens...');
       items = await enrichItemImages(items, specificSubType, apikey);
     } else if (isNewMode) {
@@ -17599,18 +17674,18 @@ async function generate({ refreshOnly = false } = {}) {
         const dateTo   = document.getElementById('date-to').value;
         const range = getCustomDateRangeValidation(dateFrom, dateTo);
         if (!range.ok) { showStatus(range.message, true); setLoading(false); return false; }
-        items = await getNewItemsForDateRange(user, apikey, newSubType, range.fromTs, range.toTs, limit);
+        items = await fetchGenerationItems(() => getNewItemsForDateRange(user, apikey, newSubType, range.fromTs, range.toTs, limit));
       } else if (currentPeriod === 'overall') {
         showStatus('Selecione um período específico (não "Geral") para o modo Novos.', true);
         setLoading(false); return false;
       } else {
-        items = await getNewItems(user, apikey, newSubType, currentPeriod, limit);
+        items = await fetchGenerationItems(() => getNewItems(user, apikey, newSubType, currentPeriod, limit));
       }
       showStatus('Buscando imagens...');
       items = await enrichItemImages(items, newSubType, apikey);
     } else if (periodMode === 'preset') {
       showStatus('Buscando dados do Last.fm...');
-      items = await getTopItems(user, apikey, currentType, currentPeriod, limit);
+      items = await fetchGenerationItems(() => getTopItems(user, apikey, currentType, currentPeriod, limit));
       showStatus('Buscando imagens...');
       items = await enrichItemImages(items, currentType, apikey);
     } else {
@@ -17618,9 +17693,9 @@ async function generate({ refreshOnly = false } = {}) {
       const dateTo   = document.getElementById('date-to').value;
       if (!dateFrom||!dateTo) { showStatus('Selecione as datas.', true); setLoading(false); return false; }
       if (dateFrom>dateTo)    { showStatus('A data "De" deve ser anterior ou igual a "Até".', true); setLoading(false); return false; }
-      items = await getItemsForDateRange(user, apikey, currentType,
+      items = await fetchGenerationItems(() => getItemsForDateRange(user, apikey, currentType,
         Math.floor(parseLocalDateStart(dateFrom).getTime()/1000),
-        Math.floor(parseLocalDateEnd(dateTo).getTime()/1000), limit);
+        Math.floor(parseLocalDateEnd(dateTo).getTime()/1000), limit));
     }
 
     if (!items.length) {
@@ -17628,6 +17703,8 @@ async function generate({ refreshOnly = false } = {}) {
       setLoading(false);
       return false;
     }
+    checkCancel();
+    canonicalLastfmUsername = user;
     if (isTemporalMode) {
       temporalPaginationRequestedLimit = limit;
       temporalPaginationHasMore = temporalPaginationEstimatedTotal > 0
@@ -17649,13 +17726,17 @@ async function generate({ refreshOnly = false } = {}) {
     const dateFrom = periodMode==='custom' ? document.getElementById('date-from').value : null;
     const dateTo   = periodMode==='custom' ? document.getElementById('date-to').value   : null;
     const header = getHeaderLabel(currentType, periodMode, currentPeriod, dateFrom, dateTo);
-    if (refreshOnly) {
-      customImages = {};
-      customImageRefs = {};
-      customTexts = {};
-      customPlays = {};
-      mergeRecords = {};
+    checkCancel();
+    if (hadVisibleCollage) rollback = { id: window.__collagerTimelineActiveId, snapshot: captureTimelineSnapshot() };
+    replacingCollage = true;
+    if (!refreshOnly && previousRenderedType && previousRenderedType !== requestedQueryState.effectiveType) {
+      setArtistSubDefaultsForEffectiveType(requestedQueryState.effectiveType);
     }
+    customImages = {};
+    customImageRefs = {};
+    customTexts = {};
+    customPlays = {};
+    mergeRecords = {};
     allFetchedItems      = items;
     deletedPoolIndices   = new Set();
     headerLabelText      = header;
@@ -17695,9 +17776,11 @@ async function generate({ refreshOnly = false } = {}) {
       );
     } finally {
       _isDrawing = false;
-      if (_redrawPending) { _redrawPending = false; runDraw(); }
+      if (_redrawPending) { _redrawPending = false; if (!cancelRequested) runDraw(); }
     }
+    checkCancel();
     generatedQueryState = cloneTimelinePlain(requestedQueryState, requestedQueryState);
+    rollback = null;
 
     document.getElementById('collage-wrap').classList.add('visible');
     updateTemporalPaginationControls();
@@ -17731,27 +17814,62 @@ async function generate({ refreshOnly = false } = {}) {
     captureCurrentCollageMemory();
     saveCredential(user, apikey);
     recordTimelineAction('Collage gerada.');
+    if (isObsessionsMode && obsessionDataIsStale) {
+      const when = obsessionSavedAt ? new Date(obsessionSavedAt).toLocaleString(document.documentElement.lang) : '';
+      workspaceNotice(uiText('Exibindo o histórico salvo de obsessões.') + (when ? ' ' + when : ''), 'Tentar novamente', retryGeneration);
+    }
     triggerHapticFeedback('medium');
     notifyQueryConfigurationChanged();
     return true;
 
   } catch(err) {
-    if (err.message === 'cancelled') {
+    if (rollback) {
+      cancelRequested = false;
+      temporalCollagePage = previousPagination.page;
+      generationQueryState = null;
+      currentApiKey = previousApiKey;
+      await restoreStatusHistoryEntry(rollback);
+      replacingCollage = false;
+    }
+    if (err.message === 'cancelled' || genSignal.aborted) {
       showStatus('Geração cancelada.', false);
+    } else if (requestedQueryState.mode === 'obsessions' && err.code === 'LASTFM_ACCESS_CHALLENGE') {
+      showStatus('O Last.fm bloqueou a consulta de obsessões. Tente mais tarde ou use a extensão.', true);
     } else if (!apikey && err.code === 'DEFAULT_LASTFM_KEY_FAILED') {
       openLastfmApiSettings();
       showStatus('A chave padrão do Last.fm falhou. Informe sua API key para continuar.', true);
+    } else if (err.code === 'LASTFM_SERVICE_UNAVAILABLE') {
+      showStatus(hadVisibleCollage && !replacingCollage
+        ? 'O Last.fm não conseguiu processar a consulta. A collage anterior continua visível.'
+        : 'O Last.fm não conseguiu processar a consulta. Tente novamente em instantes.', true);
     } else {
       console.error(err);
       showStatus('Erro: '+err.message, true);
     }
     return false;
   } finally {
+    cancelRequested = false;
+    if (!replacingCollage) {
+      canonicalLastfmUsername = previousUser;
+      temporalCollagePage = previousPagination.page;
+      temporalPaginationHasMore = previousPagination.hasMore;
+      temporalPaginationRequestedLimit = previousPagination.limit;
+      temporalPaginationEstimatedTotal = previousPagination.total;
+      temporalApiPageCache = previousPagination.cache;
+      obsessionDataIsStale = previousPagination.obsessionsStale;
+      updateTemporalPaginationControls();
+    }
     const finishedQueueGroup = window._lastfmQueueGroup;
     clearInterval(_lastfmQueueHeartbeatTimer);
     _lastfmQueueHeartbeatTimer = 0;
     generationQueryState = null;
     window._genSignal = null;
+    if (!replacingCollage && hadVisibleCollage) {
+      document.getElementById('status').style.display = 'none';
+      if (generatedQueryState?.mode === 'recent') {
+        startRecentLiveUpdates(previousUser || generatedQueryState.username, previousApiKey, { applyMetadataRules: false });
+      }
+    }
     _genAbortController = null;
     setLoading(false);
     if (finishedQueueGroup) {
@@ -18942,8 +19060,9 @@ async function applyCustomImageToItem(targetItem, img, fileOrBlob, explicitRef =
   } else {
     delete customImageRefs[poolIdx];
   }
-  if (await window.collagerLocalWorkspace?.rememberCover(targetItem, effectiveType, img, fileOrBlob)) {
-    customImageRefs[poolIdx] = { kind: 'preserved' };
+  const source = explicitRef?.source || '';
+  if (await window.collagerLocalWorkspace?.rememberCover(targetItem, effectiveType, img, fileOrBlob, source)) {
+    customImageRefs[poolIdx] = { kind: 'preserved', source };
   }
   captureCurrentCollageMemory();
   recordTimelineAction(`Imagem alterada: ${targetItem.name || 'quadro'}.`);
@@ -18963,15 +19082,14 @@ function applyModalImage(file) {
   img.src = blobUrl;
 }
 
-async function commitModalImageElement(img, fileOrBlob = null) {
+async function commitModalImageElement(img, fileOrBlob = null, source = '') {
   if (!img || activeClickIndex === null || !activeClickItem) return false;
   const targetItem = activeClickItem;
   if (currentItems.indexOf(targetItem) === -1) return false;
-  if (!(await applyCustomImageToItem(targetItem, img, fileOrBlob, { kind: 'session' }))) return false;
+  if (!(await applyCustomImageToItem(targetItem, img, fileOrBlob, { kind: 'session', source }))) return false;
   const poolIdx = allFetchedItems.indexOf(targetItem);
-  syncTileConfigCover(targetItem, poolIdx);
-  const cols = parseInt(document.getElementById('cols').value);
-  const rows = parseInt(document.getElementById('rows').value);
+  if (activeClickItem === targetItem) syncTileConfigCover(targetItem, poolIdx);
+  const { cols, rows } = getDrawGrid();
   await drawCollage(currentItems, getDrawType(), cols, rows, headerLabelText, currentApiKey, getDrawAccentOverride());
   scheduleDownloadRefresh();
   return true;
@@ -19343,7 +19461,56 @@ textEditOverlay.addEventListener('drop', event => {
   applyModalImage(file);
 });
 
+const coverProvider = document.getElementById('cover-provider-select');
+const providerStatus = document.getElementById('cover-provider-status');
+const providerNames = { local_folder: 'Pasta local', lastfm: 'Last.fm', itunes: 'iTunes',
+  deezer: 'Deezer', spotify: 'Spotify', youtube: 'YouTube', fanart: 'Fanart.tv' };
+function syncCoverProvider(item, index) {
+  const manual = Boolean(customImages[index]);
+  const source = manual ? customImageRefs[index]?.source : item._coverSource;
+  const label = manual ? 'Capa preservada' : poolImageCache.get(index) ? 'Automática' : 'Sem capa';
+  coverProvider.replaceChildren();
+  const config = getImageSourceConfigForDraw(getDrawType(), item);
+  for (const key of config.order) {
+    if (!Object.hasOwn(providerNames, key)) continue;
+    const option = new Option(uiText(providerNames[key]), key);
+    option.disabled = ['spotify', 'youtube', 'fanart'].includes(key) && !sourceCredentialIsReady(key);
+    coverProvider.add(option);
+  }
+  if (![...coverProvider.options].some(option => option.value === source)) {
+    const placeholder = new Option(uiText(label), '');
+    placeholder.disabled = true;
+    coverProvider.prepend(placeholder);
+    coverProvider.value = '';
+  } else coverProvider.value = source;
+}
+coverProvider.addEventListener('change', async () => {
+  const item = activeClickItem;
+  const key = coverProvider.value;
+  if (!item || !key || !Object.hasOwn(providerNames, key)) return;
+  const type = getDrawType();
+  const { sourceType } = getImageSourceConfigForDraw(type, item);
+  coverProvider.disabled = true;
+  providerStatus.textContent = uiText('Buscando imagens...');
+  try {
+    const url = await resolveImageUrl({ ...item }, type, currentApiKey, {
+      sourceConfig: { sourceType, active: new Set([key]), order: [key] },
+    });
+    const image = url && await loadImage(url);
+    if (activeClickItem !== item || generationQueryState) return;
+    if (!image || !await commitModalImageElement(image, null, key)) throw new Error('No cover');
+  } catch {
+    if (activeClickItem !== item) return;
+    syncCoverProvider(item, allFetchedItems.indexOf(item));
+    providerStatus.textContent = uiText('Capa indisponível nesta fonte. Escolha outra.');
+  } finally {
+    coverProvider.disabled = false;
+  }
+});
+
 function syncTileConfigCover(item, poolIdx) {
+  syncCoverProvider(item, poolIdx);
+  providerStatus.textContent = '';
   const image = customImages[poolIdx] || poolImageCache.get(poolIdx);
   tileConfigCover.classList.remove('has-image');
   tileConfigCoverMedia.replaceChildren();
@@ -23613,7 +23780,9 @@ function captureTimelineSnapshot() {
 
 function updateTimelineRestoreButtons() {
   document.querySelectorAll('.status-restore-btn').forEach(button => {
-    button.classList.toggle('active', Number(button.dataset.entryId) === window.__collagerTimelineActiveId);
+    const active = Number(button.dataset.entryId) === window.__collagerTimelineActiveId;
+    button.classList.toggle('active', active);
+    button.textContent = active ? uiText('Ponto atual') : '↶ ' + uiText('Restaurar');
     button.disabled = Boolean(window.__collagerTimelineRestoring);
     button.closest('.status-history-entry, .status-console-entry')?.classList.toggle(
       'active-point', Number(button.dataset.entryId) === window.__collagerTimelineActiveId);
@@ -23625,7 +23794,7 @@ function createStatusRestoreButton(entry) {
   button.type = 'button';
   button.className = 'status-restore-btn';
   button.dataset.entryId = entry.id;
-  button.textContent = '↶';
+  button.textContent = '↶ ' + uiText('Restaurar');
   button.title = uiText('Voltar para este ponto');
   button.setAttribute('aria-label', uiText(`Voltar para: ${entry.message}`));
   button.addEventListener('click', event => {
@@ -23889,6 +24058,7 @@ function renderStatusConsole() {
   const fragment = document.createDocumentFragment();
   getStatusHistoryEntries().forEach(entry => fragment.appendChild(createStatusConsoleEntry(entry)));
   log.replaceChildren(fragment);
+  updateTimelineRestoreButtons();
   requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; });
 }
 
@@ -23942,6 +24112,30 @@ function setLoading(on) {
   }
   if (on) document.getElementById('status').style.display='';
 }
+function clearWorkspaceNotice() {
+  const notice = document.getElementById('workspace-notice');
+  notice.classList.remove('visible');
+  notice.inert = true;
+}
+document.getElementById('notice-close').addEventListener('click', clearWorkspaceNotice);
+
+function retryGeneration() {
+  if (!generationQueryState) generate({ refreshOnly: true });
+}
+
+function workspaceNotice(message, label, action) {
+  const notice = document.getElementById('workspace-notice');
+  notice.querySelector('span').textContent = message;
+  const button = document.getElementById('notice-action');
+  button.textContent = uiText(label);
+  button.onclick = () => {
+    clearWorkspaceNotice();
+    action();
+  };
+  notice.inert = false;
+  notice.classList.add('visible');
+}
+
 function showStatus(msg, err=false, iconName='') {
   const text = String(msg || '');
   const normalized = text.trim().toLocaleLowerCase('pt-BR');
@@ -23955,6 +24149,29 @@ function showStatus(msg, err=false, iconName='') {
   el.style.display='';
   el.className = 'status-msg'+(err?' error':'');
   const renderedText = uiText(text);
+  if (err) {
+    if (missingAccount || /api key|chave padrão/i.test(text)) {
+      workspaceNotice(renderedText, 'Informar conta', () => window.openLastfmApiSettings());
+    } else if (/selecione as datas|a data "de"|datas customizadas aceita/i.test(text)) {
+      workspaceNotice(renderedText, 'Corrigir datas', () => {
+        document.dispatchEvent(new Event('collager:show-setup'));
+        const field = document.getElementById('date-from');
+        field.scrollIntoView({ block: 'center' });
+        field.focus();
+      });
+    } else if (/nenhum dado|selecione um período|escolha pelo menos/i.test(text)) {
+      workspaceNotice(renderedText, 'Revisar opções', () => {
+        document.dispatchEvent(new Event('collager:show-setup'));
+        document.querySelector('.type-btn.active')?.scrollIntoView({ block: 'center' });
+      });
+    } else if (generationQueryState) {
+      const friendly = /failed to fetch|networkerror|load failed/i.test(text)
+        ? uiText('Não foi possível conectar. Verifique sua internet e tente novamente.') : renderedText;
+      workspaceNotice(friendly, 'Tentar novamente', retryGeneration);
+    } else {
+      workspaceNotice(renderedText, 'Fechar', clearWorkspaceNotice);
+    }
+  }
   if (iconName) setUiIconText(el, iconName, renderedText);
   else el.textContent = renderedText;
 }
@@ -24187,8 +24404,8 @@ finishSpotifyAuthorization();
 // Default dates + initial swatch sync
 const today    = new Date();
 const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
-document.getElementById('date-from').value = firstDay.toISOString().slice(0,10);
-document.getElementById('date-to').value   = today.toISOString().slice(0,10);
+document.getElementById('date-from').value = localDateKey(firstDay);
+document.getElementById('date-to').value   = localDateKey(today);
 
 // Sync badge/plays swatches on load
 syncDependentSwatches();
@@ -25908,7 +26125,9 @@ const htmlSrc = unwrapUrl(toAbsoluteUrl(htmlSrcRaw, referrer));
     document.getElementById('preset-replace-overlay').style.display = 'flex';
   }
 
+  let languageOpener;
   function openLanguageSettings() {
+    languageOpener = document.activeElement;
     document.body.classList.remove('mobile-drawer-open');
     document.getElementById('mobile-menu-toggle')?.setAttribute('aria-expanded', 'false');
     document.getElementById('mobile-menu-drawer')?.setAttribute('aria-hidden', 'true');
@@ -25918,11 +26137,26 @@ const htmlSrc = unwrapUrl(toAbsoluteUrl(htmlSrcRaw, referrer));
     syncLanguageChoices();
     languageOverlay.style.display = 'flex';
     languageOverlay.setAttribute('aria-hidden', 'false');
+    languageOverlay.querySelector('.language-choice.active, .language-choice[aria-pressed="true"]')?.focus();
+    if (!languageOverlay.contains(document.activeElement)) languageChoices[0].focus();
   }
+
+  document.addEventListener('keydown', event => {
+    if (languageOverlay.getAttribute('aria-hidden') !== 'false') return;
+    if (event.key !== 'Tab' && event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (event.key === 'Escape') return closeLanguageSettings();
+    const choices = [...languageOverlay.querySelectorAll('button:not(:disabled)')];
+    const next = choices.indexOf(document.activeElement) + (event.shiftKey ? -1 : 1);
+    choices[(next + choices.length) % choices.length].focus();
+  }, true);
 
   function closeLanguageSettings() {
     languageOverlay.style.display = 'none';
     languageOverlay.setAttribute('aria-hidden', 'true');
+    const fallback = window.matchMedia('(max-width:47.999rem)').matches ? 'mobile-header-language-btn' : 'settings-language-btn';
+    (languageOpener?.getClientRects().length ? languageOpener : document.getElementById(fallback))?.focus();
   }
 
   languageChoices.forEach(button => {
@@ -26319,6 +26553,12 @@ const htmlSrc = unwrapUrl(toAbsoluteUrl(htmlSrcRaw, referrer));
       if (scroll) window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
+    document.addEventListener('collager:show-setup', () => setMobileView('setup', { scroll: false }));
+    document.addEventListener('collager:session-preview', () => {
+      syncMobileGeneratedState();
+      setMobileView('preview', { scroll: false });
+    });
+
     function updateMobileEditPreview() {
       if (!isMobile() || body.dataset.mobileView !== 'edit' || !hasGeneratedCollage()) return;
       const showHeader = Boolean(document.getElementById('show-header')?.checked);
@@ -26564,10 +26804,10 @@ const htmlSrc = unwrapUrl(toAbsoluteUrl(htmlSrcRaw, referrer));
       }
       const synced = hasUsername;
       mobileAccountButton?.classList.toggle('account-synced', synced);
-      if (mobileAccountTitle) mobileAccountTitle.textContent = synced ? 'Conta informada com sucesso' : 'Informar conta';
-      if (mobileAccountNote) mobileAccountNote.textContent = synced
+      if (mobileAccountTitle) mobileAccountTitle.textContent = uiText(synced ? 'Conta informada com sucesso' : 'Informar conta');
+      if (mobileAccountNote) mobileAccountNote.textContent = uiText(synced
         ? 'Termine a configuração da collage abaixo'
-        : 'Last.fm, Spotify, YouTube, Fanart.tv e pasta local';
+        : 'Last.fm, Spotify, YouTube, Fanart.tv e pasta local');
 
       const spotifyAuth = typeof readSpotifyAuth === 'function' ? readSpotifyAuth() : null;
       const accountStates = {
@@ -27105,6 +27345,7 @@ const htmlSrc = unwrapUrl(toAbsoluteUrl(htmlSrcRaw, referrer));
       applyZoom(zoom + (event.deltaY < 0 ? ZOOM_STEP : -ZOOM_STEP), anchor);
     }, { passive: false });
 
+    document.addEventListener('collager:session-preview', () => requestAnimationFrame(fitPreview));
     zoomOut.addEventListener('click', () => applyZoom(zoom - ZOOM_STEP));
     zoomIn.addEventListener('click', () => applyZoom(zoom + ZOOM_STEP));
     zoomFit.addEventListener('click', fitPreview);

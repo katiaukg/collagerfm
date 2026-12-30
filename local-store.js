@@ -30,6 +30,8 @@ window.CollagerLocalStore = (() => {
     });
   }
   return {
+    obsessions: user => transact('workspace', 'readonly', store => store.get('obsessions:' + user)),
+    putObsessions: (user, record) => transact('workspace', 'readwrite', store => store.put(record, 'obsessions:' + user)),
     covers: () => transact('covers', 'readonly', store => store.getAll()),
     putCover: cover => transact('covers', 'readwrite', store => store.put(cover)),
     deleteCover: key => transact('covers', 'readwrite', store => store.delete(key)),

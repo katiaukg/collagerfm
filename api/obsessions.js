@@ -182,9 +182,9 @@ async function fetchPage(user, page) {
   }
   if (!upstream.ok) {
     let message = `Last.fm respondeu ${upstream.status}.`;
-    if (upstream.status === 404) message = 'Usuario ou pagina de obsessoes nao encontrada.';
+    if (upstream.status === 404) message = 'Usuário ou página de obsessões não encontrada.';
     if (upstream.status === 406 || upstream.status === 600) {
-      message = 'O Last.fm recusou temporariamente a pagina de obsessoes. Tente novamente em instantes.';
+      message = 'O Last.fm recusou temporariamente a página de obsessões. Tente novamente em instantes.';
     }
     const error = new Error(message);
     error.status = upstream.status;
@@ -206,14 +206,14 @@ module.exports = async function handler(request, response) {
   if (requestOrigin === 'null') response.setHeader('Access-Control-Allow-Origin', 'null');
   else if (isLocalDevelopmentOrigin(requestOrigin)) response.setHeader('Access-Control-Allow-Origin', requestOrigin);
   response.setHeader('Vary', 'Origin');
-  if (request.method !== 'GET') return sendJson(response, 405, { error: 'Metodo nao permitido.' });
-  if (!isOriginAllowed(request)) return sendJson(response, 403, { error: 'Origem nao permitida.' });
+  if (request.method !== 'GET') return sendJson(response, 405, { error: 'Método não permitido.' });
+  if (!isOriginAllowed(request)) return sendJson(response, 403, { error: 'Origem não permitida.' });
   try { await rateLimit(request, 'obsessions', 30); }
   catch (error) { return sendJson(response, error.statusCode || 503, { error: error.message }); }
 
   const user = String(request.query?.user || '').trim();
   const limit = Math.max(1, Math.min(500, Number.parseInt(request.query?.limit, 10) || 50));
-  if (!user || user.length > 64) return sendJson(response, 400, { error: 'Usuario invalido.' });
+  if (!user || user.length > 64) return sendJson(response, 400, { error: 'Usuário inválido.' });
 
   const cacheKey = `${user.toLowerCase()}|${limit}`;
   const cached = responseCache.get(cacheKey);
@@ -255,17 +255,17 @@ module.exports = async function handler(request, response) {
       const hasNextPage = html.includes(`?page=${nextPage}`) || html.includes(`&page=${nextPage}`);
       if (!added || !hasNextPage) break;
     }
-    const payload = { obsessions: obsessions.slice(0, limit) };
+    const payload = { obsessions: obsessions.slice(0, limit), savedAt: Date.now() };
     responseCache.set(cacheKey, { expires: Date.now() + CACHE_TTL, payload });
     await writePersistentCache(cacheKey, payload);
     return sendJson(response, 200, payload);
   } catch (error) {
     const stalePayload = cached?.payload || persistent?.payload;
     if (stalePayload) {
-      return sendJson(response, 200, { ...stalePayload, stale: true, savedAt: persistent?.savedAt || null });
+      return sendJson(response, 200, { ...stalePayload, stale: true, savedAt: stalePayload.savedAt || persistent?.savedAt || null });
     }
-    return sendJson(response, error.status || 502, {
-      error: `Falha ao consultar obsessoes: ${error.message}`,
+    return sendJson(response, error.code === 'LASTFM_ACCESS_CHALLENGE' ? 503 : (error.status || 502), {
+      error: `Falha ao consultar obsessões: ${error.message}`,
       code: error.code || '',
       openUrl: error.code === 'LASTFM_ACCESS_CHALLENGE' ? `https://www.last.fm/user/${encodeURIComponent(user)}/obsessions` : '',
     });

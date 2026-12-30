@@ -53,10 +53,12 @@ const row = (id, name, date) => `<li class="obsession-history-item"><h3 class="o
 
     const local = await browser.newPage();
     let serverRequests = 0;
+    let serverAvailable = false;
     await local.route('**/*', route => {
       const url = new URL(route.request().url());
       if (url.pathname === '/api/obsessions') {
         serverRequests++;
+        if (serverAvailable) return route.fulfill({ json: { obsessions: [{ name: 'Without extension', artist: 'Artist', dateIso: '2026-10-23' }] } });
         return route.fulfill({ status: 503, json: { error: 'Access check', code: 'LASTFM_ACCESS_CHALLENGE' } });
       }
       if (url.pathname.startsWith('/api/')) return route.fulfill({ json: { configured: false, connected: false } });
@@ -66,6 +68,7 @@ const row = (id, name, date) => `<li class="obsession-history-item"><h3 class="o
     await local.addInitScript(() => {
       window.testCapabilities = ['readObsessions'];
       window.addEventListener('message', event => {
+        if (window.testExtensionDisabled) return;
         if (event.data?.type !== 'collager-lastfm-extension-request') return;
         const result = event.data.action === 'ping' ? { available: true, capabilities: window.testCapabilities }
           : { obsessions: [{ name: 'From browser', artist: 'Artist', dateIso: '2026-10-23' }] };
@@ -80,9 +83,27 @@ const row = (id, name, date) => `<li class="obsession-history-item"><h3 class="o
     const oldExtensionError = await local.evaluate(async () => {
       window.testCapabilities = [];
       collagerLastfmExtensionCapabilities = new Set();
-      try { await getRecentObsessionItems('test-user'); } catch (error) { return error.message; }
+      try { await getRecentObsessionItems('other-user'); } catch (error) { return error.message; }
     });
     assert(oldExtensionError.includes('1.1.0'));
-    console.log('Passed: browser obsession reader, pagination, limits, EN/PT dates, empty history and explicit access challenge. No account writes.');
+    serverAvailable = true;
+    const noExtension = await local.evaluate(async () => {
+      window.testExtensionDisabled = true;
+      collagerLastfmExtensionAvailable = false;
+      collagerLastfmExtensionCapabilities = new Set();
+      return (await getRecentObsessionItems('test-user'))[0].name;
+    });
+    assert.equal(noExtension, 'Without extension');
+    serverAvailable = false;
+    const cached = await local.evaluate(async () => {
+      const tracks = await getRecentObsessionItems('test-user');
+      return [tracks[0].name, obsessionDataIsStale, Boolean(obsessionSavedAt)];
+    });
+    assert.deepEqual(cached, ['Without extension', true, true]);
+    const blockedWithoutExtension = await local.evaluate(async () => {
+      try { await getRecentObsessionItems('other-user'); } catch (error) { return error.code; }
+    });
+    assert.equal(blockedWithoutExtension, 'LASTFM_ACCESS_CHALLENGE');
+    console.log('Passed: server-only loading without an extension, browser reader, pagination, limits, EN/PT dates, empty history and explicit access challenge. No account writes.');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
