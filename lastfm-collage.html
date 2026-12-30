@@ -1048,6 +1048,7 @@
   }
   #lastfm-queue-feedback[hidden],
   #lastfm-queue-status[hidden],
+  #lastfm-own-key-action[hidden],
   #temporal-page-loading-status[hidden] { display: none !important; }
   #lastfm-queue-status,
   #temporal-page-loading-status { font-size: 12px; line-height: 1.45; }
@@ -3894,7 +3895,7 @@
     <div id="lastfm-apikey-box">
       <span class="section-label">API Key opcional &nbsp;<a href="https://www.last.fm/api/account/create" target="_blank" style="color:#555;font-size:10px;font-weight:400">obter chave ↗</a></span>
       <div class="apikey-field-wrap">
-        <input id="apikey" type="text" placeholder="use apenas se a chave padrão falhar..." autocomplete="off" list="apikey-history" class="masked">
+        <input id="apikey" type="text" placeholder="Sua API key para usar sem fila" autocomplete="off" autocapitalize="none" spellcheck="false" list="apikey-history" class="masked">
         <button type="button" id="toggle-apikey-visibility" class="eye-toggle-btn" aria-label="Mostrar/ocultar API key" title="Mostrar/ocultar">
           <svg id="eye-icon-show" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
           <svg id="eye-icon-hide" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
@@ -12695,12 +12696,42 @@ const lastfmQueueFeedbackController = (() => {
     pageLoadingStatus.textContent = '';
     sync();
   };
-  return { show, finish, keepAction, showPageLoading, hidePageLoading };
+  const resetQueue = () => {
+    cancelTimers();
+    queuedRequests.clear();
+    status.hidden = ownKeyAction.hidden = true;
+    status.textContent = '';
+    sync();
+  };
+  return { show, finish, keepAction, showPageLoading, hidePageLoading, resetQueue };
 })();
 
+// A live poll, pagination or a cover lookup can outlive the key it started with.
+let sharedReadSwitch = new AbortController();
+let keyFieldEdited = false;
+let acceptedReadKey = '';
+function lastfmReadKey() {
+  return document.getElementById('apikey').value.trim();
+}
+
+function useLastfmKeyField() {
+  keyFieldEdited = true;
+  currentApiKey = lastfmReadKey();
+  if (currentApiKey !== acceptedReadKey) acceptedReadKey = '';
+  if (!currentApiKey) return;
+  lastfmQueueFeedbackController.resetQueue();
+  releaseGenerationQueue();
+  const previous = sharedReadSwitch;
+  sharedReadSwitch = new AbortController();
+  previous.abort();
+}
+
 async function apiFetch(params, options = {}) {
-  const suppliedApiKey = String(params?.api_key || '').trim();
+  const suppliedApiKey = lastfmReadKey() || (keyFieldEdited ? '' : String(params?.api_key || '').trim());
   if (!suppliedApiKey) {
+    const switchSignal = sharedReadSwitch.signal;
+    const generationSignal = window._genSignal;
+    const signal = generationSignal ? AbortSignal.any([switchSignal, generationSignal]) : switchSignal;
     const requestId = globalThis.crypto?.randomUUID?.() || `lfm_${Date.now()}_${Math.random().toString(36).slice(2)}`;
     const generationQueueGroup = window._lastfmQueueGroup || '';
     const queueGroup = generationQueueGroup || requestId;
@@ -12708,7 +12739,7 @@ async function apiFetch(params, options = {}) {
     let queuePollTimer = 0;
     let keepOwnKeyActionVisible = Boolean(options.keepOwnKeyActionVisible);
     const showQueueState = queue => {
-      if (options.silentQueue || requestFinished || !queue) return;
+      if (options.silentQueue || requestFinished || signal.aborted || lastfmReadKey() || !queue) return;
       lastfmQueueFeedbackController.show(requestId, queue);
     };
     const pollQueue = async () => {
@@ -12716,6 +12747,7 @@ async function apiFetch(params, options = {}) {
       try {
         const response = await fetch(`/api/lastfm?action=queue-status&requestId=${encodeURIComponent(requestId)}`, {
           headers: { Accept: 'application/json' },
+          signal,
         });
         if (response.ok) showQueueState(await response.json());
       } catch (_) { /* a chamada principal continua normalmente */ }
@@ -12737,17 +12769,16 @@ async function apiFetch(params, options = {}) {
             requestId,
             queueGroup,
           }),
-          signal: combinedSignal(30000),
+          signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]),
         });
         data = await response.json();
         if (!(response.status === 429 && data.retryable) || Date.now() >= queueDeadline) break;
         const retryAfterMs = Math.max(500, Math.min(5000, Number(data.retryAfterMs) || 1000));
-        lastfmQueueFeedbackController.show(requestId, {
+        showQueueState({
           state: 'queued',
           position: Math.max(1, Number(data.position) || Math.ceil(retryAfterMs / 1100)),
         });
         await new Promise((resolve, reject) => {
-          const signal = window._genSignal;
           let timer = 0;
           const cleanup = () => signal?.removeEventListener('abort', abort);
           const complete = () => {
@@ -12771,7 +12802,7 @@ async function apiFetch(params, options = {}) {
           error.code = 'LASTFM_RETRYABLE';
           error.retryAfterMs = Number(data.retryAfterMs || response.headers.get('Retry-After') * 1000 || 0);
           keepOwnKeyActionVisible = true;
-          lastfmQueueFeedbackController.keepAction();
+          if (!options.silentQueue && !signal.aborted && !lastfmReadKey()) lastfmQueueFeedbackController.keepAction();
         } else if (data.fallbackRequired) {
           error.code = 'DEFAULT_LASTFM_KEY_FAILED';
         } else if ([8, 11, 16].includes(Number(data.code))) {
@@ -12781,12 +12812,15 @@ async function apiFetch(params, options = {}) {
       }
       return data;
     } catch (error) {
+      if (switchSignal.aborted && !generationSignal?.aborted && lastfmReadKey()) {
+        return apiFetch(params, options);
+      }
       if (error.name === 'AbortError') throw new Error('cancelled');
       throw error;
     } finally {
       requestFinished = true;
       clearTimeout(queuePollTimer);
-      lastfmQueueFeedbackController.finish(requestId, keepOwnKeyActionVisible);
+      if (!options.silentQueue && !switchSignal.aborted) lastfmQueueFeedbackController.finish(requestId, keepOwnKeyActionVisible);
       if (!generationQueueGroup) {
         fetch('/api/lastfm', {
           method: 'POST',
@@ -12805,8 +12839,10 @@ async function apiFetch(params, options = {}) {
     if (!response.ok || !data || data.error) {
       const error = new Error(data?.message || `Last.fm respondeu ${response.status}.`);
       if ([8, 11, 16].includes(Number(data?.error))) error.code = 'LASTFM_SERVICE_UNAVAILABLE';
+      if ([10, 26].includes(Number(data?.error))) error.code = 'PERSONAL_LASTFM_KEY_FAILED';
       throw error;
     }
+    if (suppliedApiKey === lastfmReadKey()) acceptedReadKey = suppliedApiKey;
     return data;
   } catch (error) {
     if (error.name === 'AbortError') throw new Error('cancelled');
@@ -17574,6 +17610,33 @@ document.getElementById('gen-btn').addEventListener('click', () => {
 let cancelRequested = false;
 let _genAbortController = null;
 let _lastfmQueueHeartbeatTimer = 0;
+function releaseGenerationQueue() {
+  clearInterval(_lastfmQueueHeartbeatTimer);
+  _lastfmQueueHeartbeatTimer = 0;
+  const queueGroup = window._lastfmQueueGroup;
+  window._lastfmQueueGroup = '';
+  if (!queueGroup) return;
+  fetch('/api/lastfm', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'queue-release', queueGroup }),
+    keepalive: true,
+  }).catch(() => {});
+}
+
+function startGenerationQueue() {
+  window._lastfmQueueGroup = globalThis.crypto?.randomUUID?.()
+    || `job_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+  _lastfmQueueHeartbeatTimer = setInterval(() => {
+    const queueGroup = window._lastfmQueueGroup;
+    if (!queueGroup) return;
+    fetch('/api/lastfm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'queue-heartbeat', queueGroup }),
+    }).catch(() => {});
+  }, 4000);
+}
 function checkCancel() { if (cancelRequested) throw new Error('cancelled'); }
 
 async function generate({ refreshOnly = false } = {}) {
@@ -17629,18 +17692,7 @@ async function generate({ refreshOnly = false } = {}) {
       return read();
     }
   };
-  window._lastfmQueueGroup = globalThis.crypto?.randomUUID?.()
-    || `job_${Date.now()}_${Math.random().toString(36).slice(2)}`;
-  clearInterval(_lastfmQueueHeartbeatTimer);
-  _lastfmQueueHeartbeatTimer = setInterval(() => {
-    const queueGroup = window._lastfmQueueGroup;
-    if (!queueGroup) return;
-    fetch('/api/lastfm', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'queue-heartbeat', queueGroup }),
-    }).catch(() => {});
-  }, 4000);
+  if (!apikey) startGenerationQueue();
   setLoading(true);
   deletedHistoryPage = 0;
   mergedHistoryPage = 0;
@@ -17740,7 +17792,7 @@ async function generate({ refreshOnly = false } = {}) {
     allFetchedItems      = items;
     deletedPoolIndices   = new Set();
     headerLabelText      = header;
-    currentApiKey        = apikey;
+    currentApiKey        = lastfmReadKey();
     poolImageCache.clear(); // limpa cache antes de gerar
     deletedImagePreviewCache.clear();
     resolvedImageUrlCache.clear();
@@ -17812,7 +17864,7 @@ async function generate({ refreshOnly = false } = {}) {
 
     // Geração deu certo — salva o par usuário/chave pra autocompletar depois
     captureCurrentCollageMemory();
-    saveCredential(user, apikey);
+    if (acceptedReadKey && acceptedReadKey === lastfmReadKey()) saveCredential(user, acceptedReadKey);
     recordTimelineAction('Collage gerada.');
     if (isObsessionsMode && obsessionDataIsStale) {
       const when = obsessionSavedAt ? new Date(obsessionSavedAt).toLocaleString(document.documentElement.lang) : '';
@@ -17835,7 +17887,9 @@ async function generate({ refreshOnly = false } = {}) {
       showStatus('Geração cancelada.', false);
     } else if (requestedQueryState.mode === 'obsessions' && err.code === 'LASTFM_ACCESS_CHALLENGE') {
       showStatus('O Last.fm bloqueou a consulta de obsessões. Tente mais tarde ou use a extensão.', true);
-    } else if (!apikey && err.code === 'DEFAULT_LASTFM_KEY_FAILED') {
+    } else if (err.code === 'PERSONAL_LASTFM_KEY_FAILED') {
+      showStatus('O Last.fm recusou sua API key. Confira a chave e tente novamente.', true);
+    } else if (!lastfmReadKey() && err.code === 'DEFAULT_LASTFM_KEY_FAILED') {
       openLastfmApiSettings();
       showStatus('A chave padrão do Last.fm falhou. Informe sua API key para continuar.', true);
     } else if (err.code === 'LASTFM_SERVICE_UNAVAILABLE') {
@@ -17859,9 +17913,7 @@ async function generate({ refreshOnly = false } = {}) {
       obsessionDataIsStale = previousPagination.obsessionsStale;
       updateTemporalPaginationControls();
     }
-    const finishedQueueGroup = window._lastfmQueueGroup;
-    clearInterval(_lastfmQueueHeartbeatTimer);
-    _lastfmQueueHeartbeatTimer = 0;
+    releaseGenerationQueue();
     generationQueryState = null;
     window._genSignal = null;
     if (!replacingCollage && hadVisibleCollage) {
@@ -17872,15 +17924,6 @@ async function generate({ refreshOnly = false } = {}) {
     }
     _genAbortController = null;
     setLoading(false);
-    if (finishedQueueGroup) {
-      fetch('/api/lastfm', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'queue-release', queueGroup: finishedQueueGroup }),
-        keepalive: true,
-      }).catch(() => {});
-    }
-    if (window._lastfmQueueGroup === finishedQueueGroup) window._lastfmQueueGroup = '';
   }
 }
 
@@ -24221,6 +24264,16 @@ function populateUsernameDatalist() {
 // preenche a API key correspondente automaticamente.
 const usernameInput = document.getElementById('username');
 const apikeyInput   = document.getElementById('apikey');
+let autoFilledLastfmKey = '';
+function restoreLastfmKey(username) {
+  if (apikeyInput.value && apikeyInput.value !== autoFilledLastfmKey) return;
+  const creds = loadCredentials();
+  const match = Object.keys(creds).find(name => name.toLowerCase() === username.trim().toLowerCase());
+  autoFilledLastfmKey = match && typeof creds[match] === 'string' ? creds[match] : '';
+  if (apikeyInput.value === autoFilledLastfmKey) return;
+  apikeyInput.value = autoFilledLastfmKey;
+  useLastfmKeyField();
+}
 
 // Botão de olho — mostra/esconde a API key (toggla a classe "masked")
 const toggleVisBtn = document.getElementById('toggle-apikey-visibility');
@@ -24237,11 +24290,7 @@ usernameInput.addEventListener('input', () => {
       && canonicalLastfmUsername.toLocaleLowerCase() !== usernameInput.value.trim().toLocaleLowerCase()) {
     canonicalLastfmUsername = '';
   }
-  const creds = loadCredentials();
-  const match = creds[usernameInput.value];
-  if (match) {
-    apikeyInput.value = match;
-  }
+  restoreLastfmKey(usernameInput.value);
   scheduleLastfmProfileLookup();
   if (headerUseUsernameLabel && currentItems.length) {
     const dateFrom = periodMode==='custom' ? document.getElementById('date-from').value : null;
@@ -24267,7 +24316,10 @@ apikeyInput.addEventListener('focus', () => {
   });
 });
 
-apikeyInput.addEventListener('input', () => {
+apikeyInput.addEventListener('input', event => {
+  autoFilledLastfmKey = '';
+  if (!apikeyInput.value.trim() || !event.inputType || event.data?.length > 1 || event.inputType === 'insertFromPaste'
+    || /^[a-f0-9]{32}$/i.test(apikeyInput.value.trim())) useLastfmKeyField();
   const creds = loadCredentials();
   // Se a chave digitada bate com alguma já salva, preenche o usuário associado
   const foundUser = Object.entries(creds).find(([, key]) => key === apikeyInput.value);
@@ -24276,6 +24328,7 @@ apikeyInput.addEventListener('input', () => {
   }
   scheduleLastfmProfileLookup();
 });
+apikeyInput.addEventListener('change', useLastfmKeyField);
 usernameInput.addEventListener('change', scheduleLastfmProfileLookup);
 usernameInput.addEventListener('focus', scheduleLastfmProfileLookup);
 document.addEventListener('collager:account-state-changed', scheduleLastfmProfileLookup);

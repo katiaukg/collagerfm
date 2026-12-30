@@ -322,7 +322,8 @@
         if (field.id.includes('font') && fontIds.has(field.value)) field.value = fontIds.get(field.value);
       });
       const restoredHeader = saved.header ? await decode(saved.header.blob) : null;
-      currentApiKey = document.getElementById('apikey').value.trim();
+      restoreLastfmKey(typeof saved.username === 'string' ? saved.username : '');
+      currentApiKey = lastfmReadKey();
       const prepareDraw = () => {
         document.getElementById('username').value = typeof saved.username === 'string' ? saved.username : '';
         document.dispatchEvent(new CustomEvent('collager:account-state-changed'));

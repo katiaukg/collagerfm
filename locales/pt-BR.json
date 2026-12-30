@@ -2,6 +2,7 @@
   "locale": "pt-BR",
   "name": "Português (Brasil)",
   "strings": {
+    "O Last.fm recusou sua API key. Confira a chave e tente novamente.": "O Last.fm recusou sua API key. Confira a chave e tente novamente.",
     "Last.fm, Spotify, YouTube, Fanart.tv e pasta local": "Last.fm, Spotify, YouTube, Fanart.tv e pasta local",
     "Exibindo o histórico salvo de obsessões.": "Exibindo o histórico salvo de obsessões.",
     "O Last.fm bloqueou a consulta de obsessões. Tente mais tarde ou use a extensão.": "O Last.fm bloqueou a consulta de obsessões. Tente mais tarde ou use a extensão.",
@@ -634,7 +635,7 @@
     "Transparência do topo": "Transparência do topo",
     "Usa Artist Thumb e Background para artistas e Album Cover para álbuns e faixas.": "Usa Artist Thumb e Background para artistas e Album Cover para álbuns e faixas.",
     "Usar as mesmas configurações para tudo": "Usar as mesmas configurações para tudo",
-    "use apenas se a chave padrão falhar...": "use apenas se a chave padrão falhar...",
+    "Sua API key para usar sem fila": "Sua API key para usar sem fila",
     "Usuário em relação à logo": "Usuário em relação à logo",
     "Verificando extensão...": "Verificando extensão...",
     "Visual": "Visual",
