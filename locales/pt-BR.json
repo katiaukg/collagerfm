@@ -2,6 +2,8 @@
   "locale": "pt-BR",
   "name": "Português (Brasil)",
   "strings": {
+    "Conectar nesta aba": "Conectar nesta aba",
+    "Não foi possível abrir outra aba. Clique em Conectar nesta aba.": "Não foi possível abrir outra aba. Clique em Conectar nesta aba.",
     "Desfazer restauração": "Desfazer restauração",
     "Refazer restauração": "Refazer restauração",
     "Restauração desfeita.": "Restauração desfeita.",

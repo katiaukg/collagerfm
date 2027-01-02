@@ -4100,7 +4100,7 @@
             <button type="button" id="local-artist-folder-btn" style="flex:0 0 auto;padding:7px 9px;border-radius:7px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-family:inherit;font-size:11px;font-weight:700;cursor:pointer;">Selecionar pasta</button>
             <span id="local-artist-folder-status" style="font-size:10px;color:#777;line-height:1.35;">Nenhuma pasta selecionada.</span>
           </div>
-          <input id="local-artist-folder-path" type="text" placeholder="Referência do caminho, ex.: D:\collage\artistas" autocomplete="off" spellcheck="false" style="margin-top:8px;">
+          <input id="local-artist-folder-path" type="text" autocomplete="off" spellcheck="false" style="margin-top:8px;">
           <div style="font-size:10px;color:#666;line-height:1.35;margin-top:5px;">O navegador não revela o caminho completo. Digite-o aqui para registrá-lo no arquivo exportado.</div>
         </div>
 
@@ -4128,7 +4128,8 @@
             <button type="button" id="spotify-connect-btn" style="flex:1;padding:8px 10px;border:1px solid #1ed760;border-radius:7px;background:#1ed76018;color:#1ed760;font-family:inherit;font-size:11px;font-weight:800;cursor:pointer;">CONECTAR SPOTIFY</button>
             <button type="button" id="spotify-disconnect-btn" title="Desconectar Spotify" aria-label="Desconectar Spotify" style="display:none;padding:8px 10px;border:1px solid var(--border);border-radius:7px;background:var(--surface2);color:var(--muted);font-family:inherit;font-size:11px;font-weight:800;cursor:pointer;">DESCONECTAR</button>
           </div>
-          <div id="spotify-connection-status" style="font-size:10px;color:var(--muted);line-height:1.4;margin-top:7px;">Informe o Client ID e conecte sua conta. Use a URI: http://127.0.0.1:8767/lastfm-collage.html</div>
+          <button type="button" id="spotify-same-tab" style="background:none;border:none;color:var(--text);text-decoration:underline;padding:8px 0;cursor:pointer">Conectar nesta aba</button>
+          <div id="spotify-connection-status" role="status" style="font-size:10px;color:var(--muted);line-height:1.4;margin-top:7px;">Informe o Client ID e conecte sua conta. Use a URI: http://127.0.0.1:8767/lastfm-collage.html</div>
         </div>
 
         <div class="source-key-box" id="fanart-key-box">
@@ -6612,7 +6613,7 @@ function updateSpotifyConnectionUi(message = '') {
   document.dispatchEvent(new CustomEvent('collager:account-state-changed'));
 }
 
-async function startSpotifyAuthorization() {
+async function startSpotifyAuthorization(sameTab = false) {
   const clientId = document.getElementById('spotify-client-id')?.value?.trim();
   if (!clientId) {
     updateSpotifyConnectionUi('Informe o Spotify Client ID antes de conectar.');
@@ -6620,19 +6621,23 @@ async function startSpotifyAuthorization() {
   }
   // A aba precisa nascer diretamente dentro do clique. Se ela for aberta só
   // depois do await do SHA-256, navegadores podem tratá-la como popup e bloquear.
-  const authTab = window.open('about:blank', '_blank');
-  if (!authTab) {
-    updateSpotifyConnectionUi('Não foi possível abrir a autorização. Permita popups para este endereço.');
-    return;
-  }
-  authTab.opener = null;
-  saveSourceKeys();
-  const verifier = spotifyRandomString(96);
-  const state = spotifyRandomString(32);
-  localStorage.setItem(SPOTIFY_PKCE_VERIFIER_KEY, verifier);
-  localStorage.setItem(SPOTIFY_PKCE_STATE_KEY, state);
-  localStorage.setItem('lastfm_collage_spotify_source_type', getEffectiveType());
+  let authTab;
   try {
+    if (!sameTab) {
+      authTab = window.open('about:blank', '_blank');
+      if (!authTab || authTab.closed) {
+        updateSpotifyConnectionUi(uiText('Não foi possível abrir outra aba. Clique em Conectar nesta aba.'));
+        return;
+      }
+      authTab.opener = null;
+    }
+    saveSourceKeys();
+    const verifier = spotifyRandomString(96);
+    const state = spotifyRandomString(32);
+    localStorage.setItem(SPOTIFY_PKCE_VERIFIER_KEY, verifier);
+    localStorage.setItem(SPOTIFY_PKCE_STATE_KEY, state);
+    localStorage.setItem('lastfm_collage_spotify_source_type', getEffectiveType());
+    if (sameTab) sessionStorage.setItem(SPOTIFY_PKCE_STATE_KEY, state);
     const params = new URLSearchParams({
       client_id: clientId,
       response_type: 'code',
@@ -6641,10 +6646,12 @@ async function startSpotifyAuthorization() {
       code_challenge: await spotifyCodeChallenge(verifier),
       state,
     });
-    authTab.location.replace(`https://accounts.spotify.com/authorize?${params}`);
+    const url = `https://accounts.spotify.com/authorize?${params}`;
+    if (sameTab) return window.location.assign(url);
+    authTab.location.replace(url);
     updateSpotifyConnectionUi('Autorização aberta em outra aba. Conclua o login no Spotify.');
   } catch (error) {
-    authTab.close();
+    authTab?.close();
     updateSpotifyConnectionUi(`Não foi possível iniciar o Spotify: ${error.message}`);
   }
 }
@@ -6690,12 +6697,13 @@ async function finishSpotifyAuthorization() {
       document.querySelector(`#sources-${sourceType} .source-btn[data-source="spotify"]`)?.classList.add('active');
     }
     updateSpotifyConnectionUi('Spotify conectado com sucesso.');
-    setTimeout(() => window.close(), 900);
+    if (sessionStorage.getItem(SPOTIFY_PKCE_STATE_KEY) !== expectedState) setTimeout(() => window.close(), 900);
   } catch (authError) {
     writeSpotifyAuth(null);
     updateSpotifyConnectionUi(`Não foi possível conectar: ${authError.message}`);
   } finally {
     localStorage.removeItem(SPOTIFY_PKCE_VERIFIER_KEY);
+    sessionStorage.removeItem(SPOTIFY_PKCE_STATE_KEY);
     localStorage.removeItem(SPOTIFY_PKCE_STATE_KEY);
     localStorage.removeItem('lastfm_collage_spotify_source_type');
     history.replaceState({}, document.title, getSpotifyRedirectUri() + window.location.hash);
@@ -7552,6 +7560,23 @@ function inferLocalFolderPathFromFile(file, rootName) {
 }
 
 const localArtistFolderPathInput = document.getElementById('local-artist-folder-path');
+function updateFolderExample() {
+  const platform = navigator.userAgentData?.platform || navigator.platform || '';
+  const ua = navigator.userAgent;
+  const english = document.documentElement.lang.startsWith('en');
+  const folder = english ? 'artists' : 'artistas';
+  let root = 'Collager/';
+  if (/Android/i.test(platform + ua)) root = 'Pictures/';
+  else if (/iPhone|iPad|iPod|iOS/i.test(platform + ua) || (/Mac/i.test(platform) && navigator.maxTouchPoints > 1)) {
+    root = 'iCloud Drive/';
+  } else if (/Mac/i.test(platform)) root = '~/Pictures/';
+  else if (/Linux/i.test(platform)) root = english ? '~/Pictures/' : '~/Imagens/';
+  else if (/Win/i.test(platform)) root = 'D:\\collage\\';
+  localArtistFolderPathInput.placeholder = (english ? 'e.g. ' : 'Ex.: ') + root + folder;
+  localArtistFolderPathInput.setAttribute('aria-label', english ? 'Folder path reference' : 'Referência do caminho da pasta');
+}
+updateFolderExample();
+document.addEventListener('collager:language-changed', updateFolderExample);
 localArtistFolderPathInput?.addEventListener('input', () => {
   localArtistFolderPath = localArtistFolderPathInput.value.trim();
   captureCurrentCollageMemory();
@@ -24649,7 +24674,8 @@ document.getElementById('inline-spotify-connect-btn')?.addEventListener('click',
 document.addEventListener('collager:account-state-changed', updateInlineSourceCredentials);
 updateInlineSourceCredentials();
 
-document.getElementById('spotify-connect-btn')?.addEventListener('click', startSpotifyAuthorization);
+document.getElementById('spotify-connect-btn')?.addEventListener('click', () => startSpotifyAuthorization());
+document.getElementById('spotify-same-tab').addEventListener('click', () => startSpotifyAuthorization(true));
 document.getElementById('spotify-disconnect-btn')?.addEventListener('click', async () => {
   spotifyTokenCache = null;
   spotifyTokenExpiry = 0;
@@ -26966,6 +26992,53 @@ const htmlSrc = unwrapUrl(toAbsoluteUrl(htmlSrcRaw, referrer));
       else openMobileHistory();
     });
     document.getElementById('mobile-history-close').addEventListener('click', () => setMobileView('preview'));
+
+    // Decide from the starting surface; crossing the canvas must not start a pan.
+    let panelSwipe = null;
+    document.addEventListener('touchstart', event => {
+      panelSwipe = null;
+      if (!isMobile() || event.touches.length !== 1 || !hasGeneratedCollage()) return;
+      const { clientX: x, clientY: y } = event.touches[0];
+      const view = body.dataset.mobileView;
+      const target = event.target;
+      if (view === 'preview') {
+        if (viewToggle.disabled || historyToggle.disabled) return;
+        if (!target.closest('#mobile-bottom-bar')) {
+          if (!previewArea.contains(target) || target.closest('button,a,input,select,textarea,[role="button"],#collage-wrap')) return;
+          const rect = mainCanvas.getBoundingClientRect();
+          if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) return;
+        }
+      } else if (view === 'edit') {
+        if (!mobileEditTabs.contains(target)) return;
+      } else if (view === 'history') {
+        if (!target.closest('.mobile-history-head,.history-tools')) return;
+      } else return;
+      panelSwipe = { x, y, view };
+    }, { capture: true, passive: true });
+
+    function swipeDistance(touch) {
+      const { x, y, view } = panelSwipe;
+      const dy = (touch.clientY - y) * (view === 'preview' ? -1 : 1);
+      return dy > Math.abs(touch.clientX - x) * 1.4 ? dy : 0;
+    }
+    function trackPanelSwipe(event) {
+      if (panelSwipe && event.cancelable && swipeDistance(event.touches[0]) > 7) event.preventDefault();
+    }
+    for (const surface of [previewArea, mobileEditTabs, historySheet, document.getElementById('mobile-bottom-bar')]) {
+      surface.addEventListener('touchmove', trackPanelSwipe, { passive: false });
+    }
+    document.addEventListener('touchcancel', () => { panelSwipe = null; }, true);
+    document.addEventListener('touchend', event => {
+      if (!panelSwipe) return;
+      const { x, view } = panelSwipe;
+      const distance = swipeDistance(event.changedTouches[0]);
+      panelSwipe = null;
+      if (distance < 42 || view !== body.dataset.mobileView) return;
+      if (event.cancelable) event.preventDefault();
+      if (view !== 'preview') setMobileView('preview');
+      else if (x < window.innerWidth / 2) setMobileView('edit');
+      else openMobileHistory();
+    }, { capture: true, passive: false });
 
     mobileEditTabs.querySelectorAll('button[data-mobile-panel]').forEach(button => {
       button.addEventListener('click', () => {

@@ -41,6 +41,26 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       document.getElementById('dl-btn').classList.add('visible');
       document.dispatchEvent(new Event('collager:session-preview'));
     });
+    const cdp = await context.newCDPSession(page);
+    async function swipe(selector, fraction, dy, expected) {
+      const box = await page.locator(selector).boundingBox();
+      const x = box.x + box.width * fraction;
+      const y = box.y + box.height / 2;
+      for (let i = 0; i <= 4; i++) {
+        await cdp.send('Input.dispatchTouchEvent', { type: i ? 'touchMove' : 'touchStart', touchPoints: [{ x, y: y + dy * i / 4 }] });
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await page.waitForSelector('body[data-mobile-view="' + expected + '"]');
+    }
+    await page.evaluate(() => {
+      window.saveClicks = 0;
+      document.getElementById('mobile-save-btn').addEventListener('click', () => window.saveClicks++);
+    });
+    await swipe('#mobile-bottom-bar', .25, -95, 'edit');
+    await swipe('#mobile-edit-tabs', .4, 95, 'preview');
+    await swipe('#mobile-save-btn', .75, -95, 'history');
+    await swipe('.history-tools', .5, 95, 'preview');
+    assert.equal(await page.evaluate(() => window.saveClicks), 0);
     const animation = selector => page.locator(selector).evaluate(el => getComputedStyle(el).animationName);
     await page.tap('#mobile-view-toggle');
     assert.equal(await animation('.sidebar'), 'mobile-panel-enter');
@@ -55,7 +75,6 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       await page.tap(n > await columns() ? '#history-zoom-out' : '#history-zoom-in');
       assert.equal(await columns(), n);
     }
-    const cdp = await context.newCDPSession(page);
     const box = await page.locator('#deleted-tiles-grid').boundingBox();
     const touch = (type, span) => cdp.send('Input.dispatchTouchEvent', {
       type, touchPoints: span ? [195 - span, 195 + span].map((x, id) => ({ x, y: box.y + 42, id })) : [],

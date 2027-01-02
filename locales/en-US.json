@@ -2,6 +2,8 @@
   "locale": "en-US",
   "name": "English",
   "strings": {
+    "Conectar nesta aba": "Connect in this tab",
+    "Não foi possível abrir outra aba. Clique em Conectar nesta aba.": "Could not open a new tab. Select Connect in this tab.",
     "Desfazer restauração": "Undo restore",
     "Refazer restauração": "Redo restore",
     "Restauração desfeita.": "Restore undone.",
