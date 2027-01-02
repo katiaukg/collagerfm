@@ -2,6 +2,11 @@
   "locale": "pt-BR",
   "name": "Português (Brasil)",
   "strings": {
+    "Desfazer restauração": "Desfazer restauração",
+    "Refazer restauração": "Refazer restauração",
+    "Restauração desfeita.": "Restauração desfeita.",
+    "Restauração refeita.": "Restauração refeita.",
+    "Regra removida.": "Regra removida.",
     "O Last.fm recusou sua API key. Confira a chave e tente novamente.": "O Last.fm recusou sua API key. Confira a chave e tente novamente.",
     "Last.fm, Spotify, YouTube, Fanart.tv e pasta local": "Last.fm, Spotify, YouTube, Fanart.tv e pasta local",
     "Exibindo o histórico salvo de obsessões.": "Exibindo o histórico salvo de obsessões.",

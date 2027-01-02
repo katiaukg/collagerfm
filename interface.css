@@ -737,13 +737,48 @@ body.query-clean #dl-btn:hover { opacity: 1; background: var(--primary-hover); }
   #tile-restore-actions { gap: 3px; }
   .tile-footer { padding: 9px 0; }
   .history-modal-head { position: relative; padding: 10px 12px; gap: 6px; }
-  #history-list-title { padding-right: 36px; min-height: 32px; display: flex; align-items: center; }
+  .history-list-heading { width: 100%; padding-right: 36px; }
   #history-list-close { position: absolute; right: 6px; top: 6px; }
   .history-rule-builder-arrow { min-height: 20px; }
   .history-modal-titlebar { gap: 6px; }
-  .history-list-action { overflow-y: auto; max-height: 50dvh; }
+  #history-list-modal { overflow-y: auto; overscroll-behavior: contain; }
+  #history-list-modal > * { flex: none; }
+  #history-list-grid { overflow: visible; }
+  #mobile-history-host > * { flex-shrink: 0; }
+  #mobile-history-host .history-grid { gap: 6px; touch-action: pan-y; }
+  #mobile-history-host.compact-cards .dt-restore { font-size: 0; padding: 2px; gap: 0; }
+  #mobile-history-host.compact-cards .dt-restore svg { width: 14px; height: 14px; }
+  #mobile-history-host.compact-cards :is(.mc-label, .dt-info) { padding: 2px; line-height: 1.1; }
+  #mobile-history-host.compact-cards .mc-arrow { font-size: 10px; padding: 0 2px; top: 38%; }
+  #mobile-history-host.compact-cards .dt-info { gap: 1px; }
+  #mobile-history-host.compact-cards .dt-name { font-size: 10px; white-space: nowrap; display: block; overflow: hidden; text-overflow: ellipsis; }
+  #mobile-history-host.compact-cards :is(.dt-plays, .dt-meta, .mc-label, .mc-plays) { font-size: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .history-rule-input-row, .history-rule-input-row input, .history-list-search-row input { min-width: 0; }
 }
+.history-list-heading, .history-tools, .restore-tools:not([hidden]), .history-zoom {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.history-list-heading, .history-tools { justify-content: space-between; }
+.history-tools { padding: 6px 12px; border-bottom: 1px solid var(--border); }
+.restore-tools button, .history-zoom button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--surface2);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 20px;
+}
+.restore-tools button:disabled, .history-zoom button:disabled { opacity: .4; cursor: default; }
+.restore-tools button:enabled:hover, .history-zoom button:enabled:hover { background: #414147; }
+.restore-tools .ui-icon { width: 18px; height: 18px; }
+.restore-tools [data-restore="redo"] svg { transform: scaleX(-1); }
+#history-columns { min-width: 2em; text-align: center; font-size: 13px; font-weight: 600; }
 @media (max-width: 22rem) {
   .type-btn, #mobile-bottom-bar .mobile-primary-btn { font-size: 13px; }
 }

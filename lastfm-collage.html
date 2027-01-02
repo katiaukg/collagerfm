@@ -3298,7 +3298,7 @@
     #mobile-history-host #status-history-open { opacity: .8; }
     #mobile-history-host #status-history-preview { max-height: 12rem; }
     #mobile-history-host #history-panels.has-items { grid-template-columns: minmax(0, 1fr); }
-    #mobile-history-host .history-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #mobile-history-host .history-grid { grid-template-columns: repeat(var(--history-columns, 3), minmax(0, 1fr)); }
     #mobile-history-host .history-open-btn { width: 2.75rem; height: 2rem; }
     #history-list-modal .history-modal-titlebar { width: 100%; flex: 1 1 100%; }
     #history-list-modal .history-filter-toggle { width: 100%; }
@@ -5795,6 +5795,14 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg>
     </button>
   </div>
+  <div class="history-tools">
+    <div class="restore-tools"></div>
+    <div class="history-zoom">
+      <button type="button" id="history-zoom-out" title="Diminuir zoom" aria-label="Diminuir zoom">−</button>
+      <span id="history-columns" aria-live="polite">3</span>
+      <button type="button" id="history-zoom-in" title="Aumentar zoom" aria-label="Aumentar zoom">+</button>
+    </div>
+  </div>
   <div id="mobile-history-host"></div>
 </section>
 
@@ -5819,7 +5827,10 @@
   <div id="history-list-modal">
     <div class="history-modal-head">
       <div class="history-modal-titlebar">
-        <div id="history-list-title">Listagem de excluídos</div>
+        <div class="history-list-heading">
+          <div id="history-list-title">Listagem de excluídos</div>
+          <div class="restore-tools"></div>
+        </div>
         <div class="history-filter-toggle history-type-filter" id="history-list-type-filter" aria-label="Filtrar por tipo">
           <button type="button" data-history-type="artists">Artistas</button>
           <button type="button" class="active" data-history-type="albums">Álbuns</button>
@@ -22048,7 +22059,8 @@ function freezeDeletedImagePreview(poolIdx, img) {
 }
 
 const HISTORY_DESKTOP_PAGE_SIZE = 12;
-const getHistoryPageSize = () => window.matchMedia('(max-width: 47.999rem)').matches ? 8 : HISTORY_DESKTOP_PAGE_SIZE;
+let historyColumns = 3;
+const getHistoryPageSize = () => window.matchMedia('(max-width: 47.999rem)').matches ? historyColumns * 4 : HISTORY_DESKTOP_PAGE_SIZE;
 let deletedHistoryPage = 0;
 let mergedHistoryPage = 0;
 let historyModalKind = null;
@@ -22358,9 +22370,81 @@ function getHistoryMetricText(item, plays) {
   return getTemporalMetricText(item) || (plays ? `${uiNumber(plays)} scrobbles` : '');
 }
 
-async function restoreHistoryPoolIdx(poolIdx) {
-  const { cols, rows } = getDrawGrid();
+const restoreSteps = { undo: [], redo: [] };
+let restoringCard = false;
+
+function updateRestoreTools() {
+  document.querySelectorAll('[data-restore]').forEach(button => {
+    button.disabled = restoringCard || !restoreSteps[button.dataset.restore].length;
+  });
+}
+
+function clearRestoreSteps() {
+  restoreSteps.undo.length = restoreSteps.redo.length = 0;
+  updateRestoreTools();
+}
+
+function captureRestoreStep(local) {
+  // Restoring a rule filters these arrays in every matching period.
+  // Keep the old arrays, without duplicating saved artwork or settings.
+  return {
+    pool: local ? capturePoolSnapshot() : null,
+    rules: collageBehaviorRules.map(scope => ({ ...scope })),
+    memories: Object.fromEntries(Object.entries(collageMemories).map(([id, memory]) => [id, { ...memory }])),
+  };
+}
+
+async function changeRestoration(local, change, message, direction = null) {
+  if (restoringCard || generationQueryState || window.__collagerTimelineRestoring) return;
+  const before = captureRestoreStep(local);
+  restoringCard = true;
+  try {
+    change();
+    if (direction) restoreSteps[direction].pop();
+    else restoreSteps.redo.length = 0;
+    const stack = direction === 'undo' ? restoreSteps.redo : restoreSteps.undo;
+    stack.push(before);
+    if (stack.length > 30) stack.shift();
+    updateRestoreTools();
+    if (local) {
+      const { cols, rows } = getDrawGrid();
+      currentItems = computeVisibleItems(cols * rows);
+      if (!direction) captureCurrentCollageMemory();
+    }
+    renderDeletedPanel();
+    recordTimelineAction(message, true);
+    triggerHapticFeedback('short');
+    if (local) {
+      const { cols, rows } = getDrawGrid();
+      await drawCollage(currentItems, getDrawType(), cols, rows, headerLabelText, currentApiKey, getDrawAccentOverride());
+      scheduleDownloadRefresh();
+    }
+  } finally {
+    restoringCard = false;
+    updateRestoreTools();
+  }
+}
+
+function replayRestoration(direction) {
+  const step = restoreSteps[direction].at(-1);
+  if (!step) return;
+  return changeRestoration(Boolean(step.pool), () => {
+    if (step.pool) applyPoolSnapshot(step.pool);
+    collageBehaviorRules = step.rules;
+    collageMemories = step.memories;
+    persistCollageBehaviorRules();
+    persistCollageMemories();
+  }, direction === 'undo' ? 'Restauração desfeita.' : 'Restauração refeita.', direction);
+}
+
+function restoreHistoryPoolIdx(poolIdx) {
   const restoredItem = allFetchedItems[poolIdx];
+  if (!restoredItem || !deletedPoolIndices.has(poolIdx)) return;
+  return changeRestoration(true, () => restorePoolItem(poolIdx, restoredItem),
+    `Quadro restaurado: ${restoredItem.name || 'sem nome'}.`);
+}
+
+function restorePoolItem(poolIdx, restoredItem) {
   deletedPoolIndices.delete(poolIdx);
   deletedImagePreviewCache.delete(poolIdx);
   const record = mergeRecords[poolIdx];
@@ -22373,13 +22457,6 @@ async function restoreHistoryPoolIdx(poolIdx) {
   }
   forgetGlobalBehavior(restoredItem);
   reorderPool();
-  currentItems = computeVisibleItems(cols * rows);
-  renderDeletedPanel();
-  await drawCollage(currentItems, getDrawType(), cols, rows, headerLabelText, currentApiKey, getDrawAccentOverride());
-  scheduleDownloadRefresh();
-  captureCurrentCollageMemory();
-  recordTimelineAction(`Quadro restaurado: ${restoredItem?.name || 'sem nome'}.`);
-  triggerHapticFeedback('short');
 }
 
 function createHistoryCard(poolIdx, kind) {
@@ -22476,13 +22553,11 @@ async function restoreGlobalHistoryRule(saved, kind, contextOverride = null) {
   const source = kind === 'merged' ? saved?.source : saved;
   if (!source?.key) return;
   const poolIdx = allFetchedItems.findIndex(item => getBehaviorItemKey(item, context.type) === source.key);
-  if (poolIdx >= 0 && deletedPoolIndices.has(poolIdx)) {
+  if (context.type === getDrawType() && poolIdx >= 0 && deletedPoolIndices.has(poolIdx)) {
     await restoreHistoryPoolIdx(poolIdx);
     return;
   }
-  forgetGlobalBehaviorByKey(source.key, context);
-  renderDeletedPanel();
-  triggerHapticFeedback('short');
+  await changeRestoration(false, () => forgetGlobalBehaviorByKey(source.key, context), 'Regra removida.');
 }
 
 function createBehaviorHistoryCard(saved, kind, type, context = null) {
@@ -22860,6 +22935,7 @@ async function applyHistoryRuleBuilder() {
   }
   apply.disabled = true;
   try {
+    clearRestoreSteps();
     let successMessage = '';
     if (historyModalKind === 'deleted') {
       rememberGlobalDeletion(source, context);
@@ -22891,6 +22967,7 @@ function getHistorySavedSearchText(saved, kind, type) {
 
 function renderHistoryModal() {
   if (!historyModalKind) return;
+  document.querySelector('#history-list-modal .restore-tools').hidden = historyModalKind === 'renamed';
   const grid = document.getElementById('history-list-grid');
   grid.innerHTML = '';
   const renamed = historyModalKind === 'renamed';
@@ -23026,7 +23103,8 @@ function renderDeletedPanel() {
   renderChangedTitlesPanel();
   if (isTemporalCollageRendered()) {
     historyPanels.classList.remove('has-items');
-    if (historyModalKind) closeHistoryModal();
+    if (historyModalKind && historyModalSource === 'menu') renderHistoryModal();
+    else if (historyModalKind) closeHistoryModal();
     document.getElementById('empty-grid-msg')?.remove();
     return;
   }
@@ -23054,6 +23132,69 @@ function renderDeletedPanel() {
     }
   } else if (emptyMsg) emptyMsg.remove();
 }
+
+function setupHistoryControls() {
+  for (const tools of document.querySelectorAll('.restore-tools')) {
+    for (const direction of ['undo', 'redo']) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.restore = direction;
+      button.appendChild(createUiIcon('undo'));
+      tools.appendChild(button);
+      button.addEventListener('click', () => replayRestoration(direction));
+    }
+  }
+  updateRestoreTools();
+
+  const host = document.getElementById('mobile-history-host');
+  const zoomIn = document.getElementById('history-zoom-in');
+  const zoomOut = document.getElementById('history-zoom-out');
+  function updateLabels() {
+    document.querySelectorAll('[data-restore]').forEach(button => {
+      button.title = uiText(button.dataset.restore === 'undo' ? 'Desfazer restauração' : 'Refazer restauração');
+      button.setAttribute('aria-label', button.title);
+    });
+    document.getElementById('history-columns').textContent = uiText(`${historyColumns} colunas`);
+  }
+  updateLabels();
+  document.addEventListener('collager:language-changed', updateLabels);
+
+  function setColumns(value) {
+    const next = Math.max(2, Math.min(5, value));
+    if (next === historyColumns) return;
+    deletedHistoryPage = Math.floor(deletedHistoryPage * historyColumns / next);
+    mergedHistoryPage = Math.floor(mergedHistoryPage * historyColumns / next);
+    historyColumns = next;
+    host.style.setProperty('--history-columns', next);
+    host.classList.toggle('compact-cards', next >= 4);
+    zoomIn.disabled = next === 2;
+    zoomOut.disabled = next === 5;
+    updateLabels();
+    for (const kind of ['deleted', 'merged']) {
+      const panel = document.getElementById(kind + '-panel');
+      renderHistoryPage(kind, getHistoryIndices(kind), panel.classList.contains('has-items'));
+    }
+  }
+  zoomIn.addEventListener('click', () => setColumns(historyColumns - 1));
+  zoomOut.addEventListener('click', () => setColumns(historyColumns + 1));
+
+  let pinch = null;
+  const distance = ([a, b]) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+  host.addEventListener('touchstart', event => {
+    if (event.touches.length !== 2 || !event.target.closest('.history-grid')) return;
+    event.preventDefault();
+    pinch = { distance: distance(event.touches), columns: historyColumns };
+  }, { passive: false });
+  host.addEventListener('touchmove', event => {
+    if (!pinch || event.touches.length !== 2) return;
+    event.preventDefault();
+    setColumns(pinch.columns + Math.round((pinch.distance - distance(event.touches)) / 55));
+  }, { passive: false });
+  for (const type of ['touchend', 'touchcancel']) {
+    host.addEventListener(type, () => { pinch = null; });
+  }
+}
+setupHistoryControls();
 
 document.getElementById('deleted-prev').addEventListener('click', () => { deletedHistoryPage--; renderDeletedPanel(); });
 document.getElementById('deleted-next').addEventListener('click', () => { deletedHistoryPage++; renderDeletedPanel(); });
@@ -23810,20 +23951,38 @@ function getTimelineSettingsSnapshot() {
   };
 }
 
+function capturePoolSnapshot() {
+  return {
+    allFetchedItems: allFetchedItems.slice(),
+    deletedPoolIndices: [...deletedPoolIndices],
+    customImages: { ...customImages },
+    customImageRefs: cloneTimelinePlain(customImageRefs, {}),
+    customTexts: cloneTimelinePlain(customTexts, {}),
+    customPlays: cloneTimelinePlain(customPlays, {}),
+    mergeRecords: cloneTimelinePlain(mergeRecords, {}),
+    poolImageCache: [...poolImageCache.entries()],
+    deletedImagePreviewCache: [...deletedImagePreviewCache.entries()],
+  };
+}
+
+function applyPoolSnapshot(runtime) {
+  allFetchedItems = runtime.allFetchedItems.slice();
+  deletedPoolIndices = new Set(runtime.deletedPoolIndices);
+  customImages = { ...runtime.customImages };
+  customImageRefs = cloneTimelinePlain(runtime.customImageRefs, {});
+  customTexts = cloneTimelinePlain(runtime.customTexts, {});
+  customPlays = cloneTimelinePlain(runtime.customPlays, {});
+  mergeRecords = cloneTimelinePlain(runtime.mergeRecords, {});
+  poolImageCache = new Map(runtime.poolImageCache);
+  deletedImagePreviewCache = new Map(runtime.deletedImagePreviewCache);
+}
+
 function captureTimelineSnapshot() {
   return {
     settings: getTimelineSettingsSnapshot(),
     runtime: {
       hasCollage: allFetchedItems.length > 0 && document.getElementById('collage-wrap')?.classList.contains('visible'),
-      allFetchedItems: allFetchedItems.slice(),
-      deletedPoolIndices: [...deletedPoolIndices],
-      customImages: { ...customImages },
-      customImageRefs: cloneTimelinePlain(customImageRefs, {}),
-      customTexts: cloneTimelinePlain(customTexts, {}),
-      customPlays: cloneTimelinePlain(customPlays, {}),
-      mergeRecords: cloneTimelinePlain(mergeRecords, {}),
-      poolImageCache: [...poolImageCache.entries()],
-      deletedImagePreviewCache: [...deletedImagePreviewCache.entries()],
+      ...capturePoolSnapshot(),
       activeCollageMemoryContext: cloneTimelinePlain(activeCollageMemoryContext, null),
       generatedQueryState: cloneTimelinePlain(generatedQueryState, null),
       headerLabelText,
@@ -23937,8 +24096,9 @@ function appendStatusHistoryEntry(message, error=false, options={}) {
   return entry;
 }
 
-function recordTimelineAction(message) {
+function recordTimelineAction(message, isRestoration = false) {
   if (window.__collagerTimelineRestoring) return;
+  if (!isRestoration) clearRestoreSteps();
   window.collagerLocalWorkspace?.scheduleSave();
   const timelineParentId = window.__collagerTimelineActiveId ?? null;
   appendStatusHistoryEntry(message, false, {
@@ -23964,6 +24124,7 @@ function getPreviousTimelineEntry() {
 
 async function restoreStatusHistoryEntry(entry, { prepareDraw } = {}) {
   if (!entry?.snapshot || window.__collagerTimelineRestoring) return;
+  clearRestoreSteps();
   window.__collagerTimelineRestoring = true;
   updateTimelineRestoreButtons();
   const previousDrawingState = _isDrawing;
@@ -23987,15 +24148,7 @@ async function restoreStatusHistoryEntry(entry, { prepareDraw } = {}) {
 
     const runtime = entry.snapshot.runtime;
     await window.collagerLocalWorkspace?.restoreCovers(runtime.preservedCovers);
-    allFetchedItems = runtime.allFetchedItems.slice();
-    deletedPoolIndices = new Set(runtime.deletedPoolIndices);
-    customImages = { ...runtime.customImages };
-    customImageRefs = cloneTimelinePlain(runtime.customImageRefs, {});
-    customTexts = cloneTimelinePlain(runtime.customTexts, {});
-    customPlays = cloneTimelinePlain(runtime.customPlays, {});
-    mergeRecords = cloneTimelinePlain(runtime.mergeRecords, {});
-    poolImageCache = new Map(runtime.poolImageCache);
-    deletedImagePreviewCache = new Map(runtime.deletedImagePreviewCache);
+    applyPoolSnapshot(runtime);
     activeCollageMemoryContext = cloneTimelinePlain(runtime.activeCollageMemoryContext, null);
     generatedQueryState = cloneTimelinePlain(runtime.generatedQueryState, null) || capturePendingQueryState();
     collageBehaviorRules = cloneTimelinePlain(runtime.collageBehaviorRules, []);

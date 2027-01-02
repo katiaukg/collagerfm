@@ -2,6 +2,11 @@
   "locale": "en-US",
   "name": "English",
   "strings": {
+    "Desfazer restauração": "Undo restore",
+    "Refazer restauração": "Redo restore",
+    "Restauração desfeita.": "Restore undone.",
+    "Restauração refeita.": "Restore redone.",
+    "Regra removida.": "Rule removed.",
     "O Last.fm recusou sua API key. Confira a chave e tente novamente.": "Last.fm rejected your API key. Check the key and try again.",
     "Last.fm, Spotify, YouTube, Fanart.tv e pasta local": "Last.fm, Spotify, YouTube, Fanart.tv and local folder",
     "Exibindo o histórico salvo de obsessões.": "Showing saved obsession history.",
