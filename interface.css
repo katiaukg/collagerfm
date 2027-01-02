@@ -755,6 +755,17 @@ body.query-clean #dl-btn:hover { opacity: 1; background: var(--primary-hover); }
   #mobile-history-host.compact-cards :is(.dt-plays, .dt-meta, .mc-label, .mc-plays) { font-size: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .history-rule-input-row, .history-rule-input-row input, .history-list-search-row input { min-width: 0; }
 }
+@media (max-width: 47.999rem) and (prefers-reduced-motion: no-preference) {
+  body[data-mobile-view="edit"] .sidebar,
+  body[data-mobile-view="history"] #mobile-history-sheet {
+    animation: mobile-panel-enter 160ms cubic-bezier(.2,.75,.25,1);
+  }
+  @keyframes mobile-panel-enter {
+    from { opacity: 0; translate: 0 10px; }
+    to { opacity: 1; translate: 0 0; }
+  }
+}
+
 .history-list-heading, .history-tools, .restore-tools:not([hidden]), .history-zoom {
   display: flex;
   align-items: center;

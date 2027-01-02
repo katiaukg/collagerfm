@@ -22639,7 +22639,10 @@ function renderHistoryPage(kind, indices, hasGlobalRules = false) {
   grid.innerHTML = '';
   indices.slice(page * pageSize, (page + 1) * pageSize).forEach(poolIdx => {
     const card = createHistoryCard(poolIdx, kind);
-    if (card) grid.appendChild(card);
+    if (card) {
+      card.dataset.historyItem = poolIdx;
+      grid.appendChild(card);
+    }
   });
   pagination.classList.toggle('visible', totalPages > 1);
   pageLabel.textContent = String(page + 1);
@@ -23162,6 +23165,11 @@ function setupHistoryControls() {
   function setColumns(value) {
     const next = Math.max(2, Math.min(5, value));
     if (next === historyColumns) return;
+    // Measure the current visual positions, even midway through a previous pinch.
+    const animate = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const cards = () => Array.from(host.querySelectorAll('[data-history-item]'));
+    const before = animate && new Map(cards().map(card =>
+      [card.dataset.historyItem, card.getBoundingClientRect()]));
     deletedHistoryPage = Math.floor(deletedHistoryPage * historyColumns / next);
     mergedHistoryPage = Math.floor(mergedHistoryPage * historyColumns / next);
     historyColumns = next;
@@ -23173,6 +23181,19 @@ function setupHistoryControls() {
     for (const kind of ['deleted', 'merged']) {
       const panel = document.getElementById(kind + '-panel');
       renderHistoryPage(kind, getHistoryIndices(kind), panel.classList.contains('has-items'));
+    }
+    if (!before) return;
+    const layout = cards().map(card => [card, card.getBoundingClientRect()]);
+    for (const [card, rect] of layout) {
+      if (!rect.width) continue;
+      const old = before.get(card.dataset.historyItem);
+      const start = old?.width ? {
+        transform: `translate(${old.left - rect.left}px, ${old.top - rect.top}px) scale(${old.width / rect.width})`,
+      } : { opacity: 0, transform: 'translate(8%, 8%) scale(.84)' };
+      card.animate([
+        { ...start, transformOrigin: 'top left' },
+        { transform: 'none', transformOrigin: 'top left', opacity: 1 },
+      ], { duration: 260, easing: 'cubic-bezier(.2,.75,.25,1)' });
     }
   }
   zoomIn.addEventListener('click', () => setColumns(historyColumns - 1));

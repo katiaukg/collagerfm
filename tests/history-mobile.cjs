@@ -41,7 +41,14 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       document.getElementById('dl-btn').classList.add('visible');
       document.dispatchEvent(new Event('collager:session-preview'));
     });
+    const animation = selector => page.locator(selector).evaluate(el => getComputedStyle(el).animationName);
+    await page.tap('#mobile-view-toggle');
+    assert.equal(await animation('.sidebar'), 'mobile-panel-enter');
     await page.tap('#mobile-history-toggle');
+    assert.equal(await animation('#mobile-history-sheet'), 'mobile-panel-enter');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    assert.equal(await animation('#mobile-history-sheet'), 'none');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
     const columns = () => page.locator('#deleted-tiles-grid').evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(' ').length);
     assert.equal(await columns(), 3);
     for (const n of [4, 5, 4, 3, 2]) {
