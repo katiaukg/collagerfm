@@ -2,8 +2,6 @@
   "locale": "pt-BR",
   "name": "Português (Brasil)",
   "strings": {
-    "Conectar nesta aba": "Conectar nesta aba",
-    "Não foi possível abrir outra aba. Clique em Conectar nesta aba.": "Não foi possível abrir outra aba. Clique em Conectar nesta aba.",
     "Desfazer restauração": "Desfazer restauração",
     "Refazer restauração": "Refazer restauração",
     "Restauração desfeita.": "Restauração desfeita.",
@@ -731,7 +729,6 @@
     "Arquivo de configurações inválido.": "Arquivo de configurações inválido.",
     "As fontes selecionadas já estavam no catálogo.": "As fontes selecionadas já estavam no catálogo.",
     "Automação de metadata:": "Automação de metadata:",
-    "Autorização aberta em outra aba. Conclua o login no Spotify.": "Autorização aberta em outra aba. Conclua o login no Spotify.",
     "Client ID não encontrado após o retorno": "Client ID não encontrado após o retorno",
     "Configurações do Last.fm Collage Generator. Excluídos, mesclados e textos editados não foram incluídos.": "Configurações do Last.fm Collage Generator. Excluídos, mesclados e textos editados não foram incluídos.",
     "Configurações e memórias do Last.fm Collage Generator. Inclui exclusões, mesclagens, textos e referências de imagens por identidade estável.": "Configurações e memórias do Last.fm Collage Generator. Inclui exclusões, mesclagens, textos e referências de imagens por identidade estável.",

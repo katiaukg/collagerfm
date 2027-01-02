@@ -4128,7 +4128,6 @@
             <button type="button" id="spotify-connect-btn" style="flex:1;padding:8px 10px;border:1px solid #1ed760;border-radius:7px;background:#1ed76018;color:#1ed760;font-family:inherit;font-size:11px;font-weight:800;cursor:pointer;">CONECTAR SPOTIFY</button>
             <button type="button" id="spotify-disconnect-btn" title="Desconectar Spotify" aria-label="Desconectar Spotify" style="display:none;padding:8px 10px;border:1px solid var(--border);border-radius:7px;background:var(--surface2);color:var(--muted);font-family:inherit;font-size:11px;font-weight:800;cursor:pointer;">DESCONECTAR</button>
           </div>
-          <button type="button" id="spotify-same-tab" style="background:none;border:none;color:var(--text);text-decoration:underline;padding:8px 0;cursor:pointer">Conectar nesta aba</button>
           <div id="spotify-connection-status" role="status" style="font-size:10px;color:var(--muted);line-height:1.4;margin-top:7px;">Informe o Client ID e conecte sua conta. Use a URI: http://127.0.0.1:8767/lastfm-collage.html</div>
         </div>
 
@@ -6613,31 +6612,19 @@ function updateSpotifyConnectionUi(message = '') {
   document.dispatchEvent(new CustomEvent('collager:account-state-changed'));
 }
 
-async function startSpotifyAuthorization(sameTab = false) {
+async function startSpotifyAuthorization() {
   const clientId = document.getElementById('spotify-client-id')?.value?.trim();
   if (!clientId) {
     updateSpotifyConnectionUi('Informe o Spotify Client ID antes de conectar.');
     return;
   }
-  // A aba precisa nascer diretamente dentro do clique. Se ela for aberta só
-  // depois do await do SHA-256, navegadores podem tratá-la como popup e bloquear.
-  let authTab;
   try {
-    if (!sameTab) {
-      authTab = window.open('about:blank', '_blank');
-      if (!authTab || authTab.closed) {
-        updateSpotifyConnectionUi(uiText('Não foi possível abrir outra aba. Clique em Conectar nesta aba.'));
-        return;
-      }
-      authTab.opener = null;
-    }
     saveSourceKeys();
     const verifier = spotifyRandomString(96);
     const state = spotifyRandomString(32);
     localStorage.setItem(SPOTIFY_PKCE_VERIFIER_KEY, verifier);
     localStorage.setItem(SPOTIFY_PKCE_STATE_KEY, state);
     localStorage.setItem('lastfm_collage_spotify_source_type', getEffectiveType());
-    if (sameTab) sessionStorage.setItem(SPOTIFY_PKCE_STATE_KEY, state);
     const params = new URLSearchParams({
       client_id: clientId,
       response_type: 'code',
@@ -6647,11 +6634,8 @@ async function startSpotifyAuthorization(sameTab = false) {
       state,
     });
     const url = `https://accounts.spotify.com/authorize?${params}`;
-    if (sameTab) return window.location.assign(url);
-    authTab.location.replace(url);
-    updateSpotifyConnectionUi('Autorização aberta em outra aba. Conclua o login no Spotify.');
+    window.location.assign(url);
   } catch (error) {
-    authTab?.close();
     updateSpotifyConnectionUi(`Não foi possível iniciar o Spotify: ${error.message}`);
   }
 }
@@ -6697,13 +6681,11 @@ async function finishSpotifyAuthorization() {
       document.querySelector(`#sources-${sourceType} .source-btn[data-source="spotify"]`)?.classList.add('active');
     }
     updateSpotifyConnectionUi('Spotify conectado com sucesso.');
-    if (sessionStorage.getItem(SPOTIFY_PKCE_STATE_KEY) !== expectedState) setTimeout(() => window.close(), 900);
   } catch (authError) {
     writeSpotifyAuth(null);
     updateSpotifyConnectionUi(`Não foi possível conectar: ${authError.message}`);
   } finally {
     localStorage.removeItem(SPOTIFY_PKCE_VERIFIER_KEY);
-    sessionStorage.removeItem(SPOTIFY_PKCE_STATE_KEY);
     localStorage.removeItem(SPOTIFY_PKCE_STATE_KEY);
     localStorage.removeItem('lastfm_collage_spotify_source_type');
     history.replaceState({}, document.title, getSpotifyRedirectUri() + window.location.hash);
@@ -24674,8 +24656,7 @@ document.getElementById('inline-spotify-connect-btn')?.addEventListener('click',
 document.addEventListener('collager:account-state-changed', updateInlineSourceCredentials);
 updateInlineSourceCredentials();
 
-document.getElementById('spotify-connect-btn')?.addEventListener('click', () => startSpotifyAuthorization());
-document.getElementById('spotify-same-tab').addEventListener('click', () => startSpotifyAuthorization(true));
+document.getElementById('spotify-connect-btn')?.addEventListener('click', startSpotifyAuthorization);
 document.getElementById('spotify-disconnect-btn')?.addEventListener('click', async () => {
   spotifyTokenCache = null;
   spotifyTokenExpiry = 0;
@@ -27357,11 +27338,10 @@ const htmlSrc = unwrapUrl(toAbsoluteUrl(htmlSrcRaw, referrer));
     const desktopSaveSettings = document.getElementById('desktop-save-settings-btn');
     downloadSettingsButton.addEventListener('click', () => {
       if (isMobile()) return;
+      if (!downloadPanel.classList.contains('visible')) return closeDesktopMenu();
       openDesktopMenu();
-      desktopSaveSettings?.setAttribute('aria-expanded', String(downloadPanel.classList.contains('visible')));
-      if (downloadPanel.classList.contains('visible')) {
-        requestAnimationFrame(() => desktopDownloadHost?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
-      }
+      desktopSaveSettings?.setAttribute('aria-expanded', 'true');
+      requestAnimationFrame(() => desktopDownloadHost?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
     });
     desktopSaveSettings?.addEventListener('click', event => {
       event.stopPropagation();

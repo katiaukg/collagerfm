@@ -2,8 +2,6 @@
   "locale": "en-US",
   "name": "English",
   "strings": {
-    "Conectar nesta aba": "Connect in this tab",
-    "Não foi possível abrir outra aba. Clique em Conectar nesta aba.": "Could not open a new tab. Select Connect in this tab.",
     "Desfazer restauração": "Undo restore",
     "Refazer restauração": "Redo restore",
     "Restauração desfeita.": "Restore undone.",
@@ -735,7 +733,6 @@
     "Arquivo de configurações inválido.": "Invalid settings file.",
     "As fontes selecionadas já estavam no catálogo.": "The selected fonts were already in the catalog.",
     "Automação de metadata:": "Metadata automation:",
-    "Autorização aberta em outra aba. Conclua o login no Spotify.": "Authorization opened in another tab. Complete the Spotify sign-in.",
     "Client ID não encontrado após o retorno": "Client ID not found after redirect",
     "Configurações do Last.fm Collage Generator. Excluídos, mesclados e textos editados não foram incluídos.": "Last.fm Collage Generator settings. Deleted and merged items and edited text were not included.",
     "Configurações e memórias do Last.fm Collage Generator. Inclui exclusões, mesclagens, textos e referências de imagens por identidade estável.": "Last.fm Collage Generator settings and memories. Includes deleted and merged items, text and image references by stable identity.",
